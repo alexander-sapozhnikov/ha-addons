@@ -1,0 +1,18 @@
+name: Silero TTS RU
+version: "1.0.0"
+slug: silero_tts
+description: Wyoming Silero v5 Russian TTS server with ru-normalizr
+arch:
+  - amd64
+startup: application
+boot: auto
+init: false
+host_network: true
+options:
+  SILERO_SPEAKER: v5_ru
+  SILERO_VOICE: xenia
+  SILERO_SAMPLE_RATE: "48000"
+schema:
+  SILERO_SPEAKER: str
+  SILERO_VOICE: str
+  SILERO_SAMPLE_RATE: str
