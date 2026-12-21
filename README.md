@@ -5,7 +5,7 @@ Personal Home Assistant OS add-on repository.
 ## Contents
 
 - `gigaam-v4/` — Wyoming GigaAM v4 speech-to-text server (port 10300, host network)
-- `silero-tts/` — Wyoming Silero v5 Russian TTS server (port 10200, host network)
+- `silero-tts/` — Wyoming Silero TTS RU on ONNX Runtime, no PyTorch (port 10200, host network)
 
 Both add-ons use `host_network: true`, so Home Assistant connects to them at
 `127.0.0.1:10300` (STT) and `127.0.0.1:10200` (TTS) — the same addresses as in the
@@ -14,7 +14,7 @@ old Container setup.
 Model files are cached in the add-on's persistent `/data` directory:
 
 - GigaAM: `/data/hf` (`HF_HOME`)
-- Silero: `/data/torch` (`TORCH_HOME`)
+- Silero: `/data/models` (checkpoint per version, downloaded on first start)
 
 ## Install on Home Assistant OS
 

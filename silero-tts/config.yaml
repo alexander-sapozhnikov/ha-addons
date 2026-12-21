@@ -1,7 +1,7 @@
-name: Silero TTS RU
-version: "1.0.0"
+name: Silero TTS RU (ONNX)
+version: "2.0.0"
 slug: silero_tts
-description: Wyoming Silero v5 Russian TTS server with ru-normalizr
+description: Wyoming Silero TTS Russian server on ONNX Runtime (no PyTorch)
 arch:
   - amd64
 startup: application
@@ -9,10 +9,8 @@ boot: auto
 init: false
 host_network: true
 options:
-  SILERO_SPEAKER: v5_ru
+  SILERO_VERSION: v5_6_ru
   SILERO_VOICE: xenia
-  SILERO_SAMPLE_RATE: "48000"
 schema:
-  SILERO_SPEAKER: str
-  SILERO_VOICE: str
-  SILERO_SAMPLE_RATE: str
+  SILERO_VERSION: "list(v5_ru|v5_6_ru)"
+  SILERO_VOICE: "list(aidar|baya|kseniya|xenia|eugene)"
