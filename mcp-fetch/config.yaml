@@ -1,0 +1,15 @@
+name: MCP Fetch
+version: "1.0.0"
+slug: mcp_fetch
+description: Local Fetch MCP server that downloads web pages and converts them to Markdown
+url: https://github.com/alexander-sapozhnikov/ha-addons/tree/main/mcp-fetch
+arch:
+  - amd64
+  - aarch64
+startup: application
+boot: auto
+init: false
+ports:
+  8000/tcp: 8905
+ports_description:
+  8000/tcp: MCP Streamable HTTP endpoint (LAN only)
