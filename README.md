@@ -6,7 +6,7 @@ Personal Home Assistant OS add-on repository.
 
 - `gigaam-v4/` — Wyoming GigaAM v4 speech-to-text server (port 10301, host network)
 - `silero-tts/` — Wyoming Silero TTS RU on ONNX Runtime, no PyTorch (port 10200, host network)
-- `supertonic3-ru/` — Wyoming Supertonic 3 RU TTS with streaming, ru-normalizr and stress dictionary (port 10300)
+- `supertonic3-ru/` — Wyoming Supertonic 3 RU TTS with streaming and ru-normalizr (port 10300)
 - `mcp-fetch/` — Fetch MCP server (Streamable HTTP on port 8905) for Home Assistant AI tools
 
 GigaAM and Silero use `host_network: true`; Supertonic uses a published port. Home
@@ -17,7 +17,7 @@ Model files are cached in the add-on's persistent `/data` directory:
 
 - GigaAM: `/data/hf` (`HF_HOME`)
 - Silero: `/data/models` (checkpoint per version, downloaded on first start)
-- Supertonic: `/data/models` and `/data/russian_accents_full.sacc` (downloaded on first start)
+- Supertonic: `/data/models` (downloaded on first start)
 
 ## Install on Home Assistant OS
 

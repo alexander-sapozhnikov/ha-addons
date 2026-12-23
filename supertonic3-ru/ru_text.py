@@ -1,29 +1,18 @@
 """Russian text preparation for Supertonic.
 
-Order matters:
-    1. ru-normalizr expands numbers, dates, times, units and abbreviations
-       into grammatically inflected Russian words.
-    2. The accent dictionary adds stress marks and restores ё.
-
-The dictionary lookup is deliberately limited to Cyrillic word tokens, so
-Latin words and product names are left as-is.
+ru-normalizr expands numbers, dates, times, units and abbreviations into
+grammatically inflected Russian words. Supertonic predicts stress itself; no
+stress marks are added here.
 """
 
 from __future__ import annotations
 
 import logging
 import re
-from pathlib import Path
 
 from ru_normalizr import NormalizeOptions, normalize as normalize_numbers
 
-from sacc import SaccDictionary
-
 _LOGGER = logging.getLogger(__name__)
-
-# The dictionary writes stress as combining acute U+0301 after the vowel.
-_ACUTE = "\u0301"
-_CYRILLIC_WORD_RE = re.compile(r"[А-Яа-яЁё]+(?:-[А-Яа-яЁё]+)*")
 
 # Keep the normalizer's defaults (Latinization is already off), but make the
 # important "leave my text alone otherwise" switches explicit.
@@ -140,19 +129,7 @@ def _is_abbreviation_or_initial(candidate: str) -> bool:
 
 
 class RussianTextNormalizer:
-    """Number/date expansion + Russian stress/ё dictionary."""
-
-    def __init__(self, dict_path: str | Path, enable_stress: bool = True) -> None:
-        self.enable_stress = enable_stress
-        self.dictionary = SaccDictionary(dict_path) if enable_stress else None
-        if self.enable_stress:
-            _LOGGER.info(
-                "Loaded Russian accent dictionary: %s entries from %s",
-                len(self.dictionary),
-                Path(dict_path).name,
-            )
-        else:
-            _LOGGER.info("Russian stress dictionary disabled by configuration")
+    """Expand Russian numbers/dates/abbreviations before synthesis."""
 
     def prepare(self, text: str, language: str) -> str:
         text = text.strip()
@@ -163,33 +140,4 @@ class RussianTextNormalizer:
             text = normalize_numbers(text, _NORMALIZE_OPTIONS)
         except Exception:  # pragma: no cover - defensive, keep old text
             _LOGGER.exception("ru-normalizr failed; sending text without number expansion")
-
-        if not self.enable_stress:
-            return text
-
-        # Remove previously supplied stress marks before looking words up;
-        # otherwise a mark would split the Cyrillic token in our regex.
-        text = text.replace(_ACUTE, "")
-        return _CYRILLIC_WORD_RE.sub(self._stress_match, text)
-
-    def _stress_match(self, match: re.Match[str]) -> str:
-        original = match.group(0)
-        if "-" in original:
-            parts = original.split("-")
-            stressed_parts = [self._stress_word(part) for part in parts]
-            return "-".join(stressed_parts)
-        return self._stress_word(original)
-
-    def _stress_word(self, word: str) -> str:
-        stressed = self.dictionary.lookup(word)
-        if stressed is None:
-            return word
-        return _restore_case(word, stressed)
-
-
-def _restore_case(original: str, stressed: str) -> str:
-    if original.isupper():
-        return stressed.upper()
-    if original[:1].isupper():
-        return stressed[:1].upper() + stressed[1:]
-    return stressed
+        return text

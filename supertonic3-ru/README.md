@@ -15,16 +15,15 @@ by **Supertonic 3**. This is a fork of
 - **Numbers and dates.** Before synthesis the text is passed through
   [ru-normalizr](https://github.com/NickZaitsev/ru-normalizr) (MIT) to expand
   numbers, dates, times and units into grammatically inflected Russian words.
-- **Stress and ё.** The text then receives stress marks and `ё` restoration from
-  the Full variant of
-  [davnozdu/supertonic-dictionaries](https://github.com/davnozdu/supertonic-dictionaries)
-  (`russian_accents_full.sacc`, v1.1).
-- **Mixed text.** Latin words are not touched by the Russian dictionary lookup.
-  Number normalization still applies to the whole sentence; use the `language`
-  option to select the Supertonic language (`ru` by default).
+- **No automatic stress dictionary.** Supertonic predicts stress and `ё`
+  itself. The previous stress dictionary is not downloaded or loaded; an old
+  `/data/russian_accents_full.sacc` is removed on update.
+- **Mixed text.** Latin words are left as-is by the normalizer; number
+  expansion still applies to the whole sentence. Use the `language` option to
+  select the Supertonic language (`ru` by default).
 
 The preprocessing is intentionally applied only for Russian language mode.
-No custom text normalization is done in this add-on beyond the two steps above.
+No text normalization is done beyond `ru-normalizr`.
 
 ## Options
 
@@ -34,10 +33,8 @@ No custom text normalization is done in this add-on beyond the two steps above.
 | `language` | `ru` | Supertonic language code (`ru`, `en`, ...) |
 | `quality` | `5` | Denoising steps, 2–16 |
 | `speed` | `1.0` | Speech speed, 0.5–2.0 |
-| `enable_stress` | `true` | Apply the Russian stress/ё dictionary; `false` sends unstressed text (numbers are still normalized) |
 
-Models and the accent dictionary are downloaded on the first start. The
-dictionary is checked against SHA-256 before use.
+Models are downloaded on the first start.
 
 ## Installation
 
@@ -71,8 +68,6 @@ run has ended.
 This add-on is based on
 [vpsh-code/ha-addons-supertonic](https://github.com/vpsh-code/ha-addons-supertonic)
 (MIT). The Supertonic 3 models and inference code are by Supertone Inc. under
-their own licenses. Russian stress dictionaries are from
-[davnozdu/supertonic-dictionaries](https://github.com/davnozdu/supertonic-dictionaries);
-`ru-normalizr` is by NickZaitsev under MIT.
+their own licenses. `ru-normalizr` is by NickZaitsev under MIT.
 
 See [LICENSE](LICENSE).

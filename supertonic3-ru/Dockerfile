@@ -12,7 +12,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 # App code
-COPY server.py tts_engine.py sacc.py ru_text.py ./
+COPY server.py tts_engine.py ru_text.py ./
 
 # Entrypoint
 COPY run.sh /run.sh

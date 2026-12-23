@@ -7,15 +7,10 @@ VOICE=$(    jq -r '.voice    // "F2"'   "${OPTIONS}")
 LANGUAGE=$( jq -r '.language // "ru"'   "${OPTIONS}")
 QUALITY=$(  jq -r '.quality  // 5'      "${OPTIONS}")
 SPEED=$(    jq -r '.speed    // 1.0'    "${OPTIONS}")
-STRESS_ENABLED=$(jq -r 'if .enable_stress == null then true else .enable_stress end' "${OPTIONS}")
 
 MODEL_DIR=/data/models/onnx
 STYLE_DIR=/data/models/voice_styles
 BASE_URL="https://huggingface.co/Supertone/supertonic-3/resolve/main"
-
-DICT=/data/russian_accents_full.sacc
-DICT_URL="https://github.com/davnozdu/supertonic-dictionaries/releases/download/russian-v1.1/russian_accents_full.sacc"
-DICT_SHA256="a1ac32606e99f6d8ab8e8ce796b0005b0693908555460656976c54e171658b27"
 
 # ── Download models on first run ──────────────────────────────────────────────
 if [ ! -f "${MODEL_DIR}/vocoder.onnx" ]; then
@@ -35,29 +30,20 @@ if [ ! -f "${MODEL_DIR}/vocoder.onnx" ]; then
     echo "[supertonic] Models downloaded successfully."
 fi
 
-# ── Download Russian stress/ё dictionary on first run ────────────────────────
-if [ "${STRESS_ENABLED}" = "true" ] && [ ! -f "${DICT}" ]; then
-    echo "[supertonic] First run: downloading Russian accent dictionary (~171 MB)..."
-    curl -fL --retry 3 "${DICT_URL}" -o "${DICT}.part"
-    echo "${DICT_SHA256}  ${DICT}.part" | sha256sum -c -
-    mv "${DICT}.part" "${DICT}"
-    echo "[supertonic] Dictionary downloaded successfully."
+# Remove the accent dictionary left by the previous version. It is no longer
+# used; Supertonic predicts stress itself.
+if [ -f /data/russian_accents_full.sacc ] || [ -f /data/russian_accents_full.sacc.part ]; then
+    rm -f /data/russian_accents_full.sacc /data/russian_accents_full.sacc.part
+    echo "[supertonic] Removed legacy Russian accent dictionary."
 fi
 
-if [ "${STRESS_ENABLED}" = "true" ]; then
-    STRESS_FLAG="--stress"
-else
-    STRESS_FLAG="--no-stress"
-fi
-echo "[supertonic] Starting Wyoming TTS (voice=${VOICE}, lang=${LANGUAGE}, quality=${QUALITY}, speed=${SPEED}, stress=${STRESS_ENABLED})"
+echo "[supertonic] Starting Wyoming TTS (voice=${VOICE}, lang=${LANGUAGE}, quality=${QUALITY}, speed=${SPEED})"
 
 exec python /app/server.py \
     --onnx-dir  "${MODEL_DIR}" \
     --voice-dir "${STYLE_DIR}" \
-    --dict      "${DICT}" \
     --port      10300 \
     --voice     "${VOICE}" \
     --lang      "${LANGUAGE}" \
     --steps     "${QUALITY}" \
-    --speed     "${SPEED}" \
-    "${STRESS_FLAG}"
+    --speed     "${SPEED}"

@@ -5,10 +5,10 @@ Forked from vpsh-code/ha-addons-supertonic (MIT), with:
   * real Wyoming streaming input (SynthesizeStart/Chunk/Stop);
   * sentence buffering for streaming;
   * ru-normalizr number/date expansion before synthesis;
-  * Russian stress/ё dictionary lookup.
+  * no automatic stress dictionary (Supertonic predicts stress itself).
 
 Run:
-    python server.py --onnx-dir ... --voice-dir ... --dict ... --port 10300
+    python server.py --onnx-dir ... --voice-dir ... --port 10300
 """
 
 import argparse
@@ -138,7 +138,7 @@ class SupertonicHandler(AsyncEventHandler):
                 tts=[
                     TtsProgram(
                         name="supertonic3_ru",
-                        description="Supertonic 3 RU — on-device TTS with Russian stress and numbers",
+                        description="Supertonic 3 RU — on-device TTS with Russian number normalization and streaming",
                         version="3.0",
                         attribution=Attribution(
                             name="Supertone Inc.",
@@ -297,16 +297,12 @@ async def main() -> None:
     parser = argparse.ArgumentParser(description="Wyoming Supertonic 3 RU TTS server")
     parser.add_argument("--onnx-dir", required=True)
     parser.add_argument("--voice-dir", required=True)
-    parser.add_argument("--dict", required=True, dest="dict_path")
     parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--port", type=int, default=10300)
     parser.add_argument("--voice", default=DEFAULT_VOICE, choices=list(VOICES))
     parser.add_argument("--lang", default=DEFAULT_LANG)
     parser.add_argument("--steps", type=int, default=5)
     parser.add_argument("--speed", type=float, default=1.0)
-    stress = parser.add_mutually_exclusive_group()
-    stress.add_argument("--stress", dest="enable_stress", action="store_true", default=True)
-    stress.add_argument("--no-stress", dest="enable_stress", action="store_false")
     parser.add_argument("--log-level", default="INFO")
     args = parser.parse_args()
 
@@ -315,13 +311,8 @@ async def main() -> None:
         format="%(asctime)s %(levelname)s %(message)s",
     )
 
-    if args.enable_stress:
-        _LOGGER.info("Loading Russian accent dictionary from %s", args.dict_path)
-    else:
-        _LOGGER.info("Russian stress layer disabled; accent dictionary is not loaded")
-    normalizer = RussianTextNormalizer(
-        args.dict_path, enable_stress=args.enable_stress
-    )
+    normalizer = RussianTextNormalizer()
+    _LOGGER.info("Russian number normalization via ru-normalizr; no stress dictionary")
 
     _LOGGER.info("Loading Supertonic 3 from %s", args.onnx_dir)
     tts = SupertonicTTS(args.onnx_dir)
