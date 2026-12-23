@@ -7,6 +7,7 @@ VOICE=$(    jq -r '.voice    // "F2"'   "${OPTIONS}")
 LANGUAGE=$( jq -r '.language // "ru"'   "${OPTIONS}")
 QUALITY=$(  jq -r '.quality  // 5'      "${OPTIONS}")
 SPEED=$(    jq -r '.speed    // 1.0'    "${OPTIONS}")
+STRESS_ENABLED=$(jq -r '.enable_stress // true' "${OPTIONS}")
 
 MODEL_DIR=/data/models/onnx
 STYLE_DIR=/data/models/voice_styles
@@ -35,7 +36,7 @@ if [ ! -f "${MODEL_DIR}/vocoder.onnx" ]; then
 fi
 
 # ── Download Russian stress/ё dictionary on first run ────────────────────────
-if [ ! -f "${DICT}" ]; then
+if [ "${STRESS_ENABLED}" = "true" ] && [ ! -f "${DICT}" ]; then
     echo "[supertonic] First run: downloading Russian accent dictionary (~171 MB)..."
     curl -fL --retry 3 "${DICT_URL}" -o "${DICT}.part"
     echo "${DICT_SHA256}  ${DICT}.part" | sha256sum -c -
@@ -43,7 +44,12 @@ if [ ! -f "${DICT}" ]; then
     echo "[supertonic] Dictionary downloaded successfully."
 fi
 
-echo "[supertonic] Starting Wyoming TTS (voice=${VOICE}, lang=${LANGUAGE}, quality=${QUALITY}, speed=${SPEED})"
+if [ "${STRESS_ENABLED}" = "true" ]; then
+    STRESS_FLAG="--stress"
+else
+    STRESS_FLAG="--no-stress"
+fi
+echo "[supertonic] Starting Wyoming TTS (voice=${VOICE}, lang=${LANGUAGE}, quality=${QUALITY}, speed=${SPEED}, stress=${STRESS_ENABLED})"
 
 exec python /app/server.py \
     --onnx-dir  "${MODEL_DIR}" \
@@ -53,4 +59,5 @@ exec python /app/server.py \
     --voice     "${VOICE}" \
     --lang      "${LANGUAGE}" \
     --steps     "${QUALITY}" \
-    --speed     "${SPEED}"
+    --speed     "${SPEED}" \
+    "${STRESS_FLAG}"

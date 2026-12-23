@@ -125,13 +125,17 @@ def _is_abbreviation_or_initial(candidate: str) -> bool:
 class RussianTextNormalizer:
     """Number/date expansion + Russian stress/ё dictionary."""
 
-    def __init__(self, dict_path: str | Path) -> None:
-        self.dictionary = SaccDictionary(dict_path)
-        _LOGGER.info(
-            "Loaded Russian accent dictionary: %s entries from %s",
-            len(self.dictionary),
-            Path(dict_path).name,
-        )
+    def __init__(self, dict_path: str | Path, enable_stress: bool = True) -> None:
+        self.enable_stress = enable_stress
+        self.dictionary = SaccDictionary(dict_path) if enable_stress else None
+        if self.enable_stress:
+            _LOGGER.info(
+                "Loaded Russian accent dictionary: %s entries from %s",
+                len(self.dictionary),
+                Path(dict_path).name,
+            )
+        else:
+            _LOGGER.info("Russian stress dictionary disabled by configuration")
 
     def prepare(self, text: str, language: str) -> str:
         text = text.strip()
@@ -142,6 +146,9 @@ class RussianTextNormalizer:
             text = normalize_numbers(text, _NORMALIZE_OPTIONS)
         except Exception:  # pragma: no cover - defensive, keep old text
             _LOGGER.exception("ru-normalizr failed; sending text without number expansion")
+
+        if not self.enable_stress:
+            return text
 
         # Remove previously supplied stress marks before looking words up;
         # otherwise a mark would split the Cyrillic token in our regex.

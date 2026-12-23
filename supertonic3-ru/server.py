@@ -304,6 +304,9 @@ async def main() -> None:
     parser.add_argument("--lang", default=DEFAULT_LANG)
     parser.add_argument("--steps", type=int, default=5)
     parser.add_argument("--speed", type=float, default=1.0)
+    stress = parser.add_mutually_exclusive_group()
+    stress.add_argument("--stress", dest="enable_stress", action="store_true", default=True)
+    stress.add_argument("--no-stress", dest="enable_stress", action="store_false")
     parser.add_argument("--log-level", default="INFO")
     args = parser.parse_args()
 
@@ -312,8 +315,13 @@ async def main() -> None:
         format="%(asctime)s %(levelname)s %(message)s",
     )
 
-    _LOGGER.info("Loading Russian accent dictionary from %s", args.dict_path)
-    normalizer = RussianTextNormalizer(args.dict_path)
+    if args.enable_stress:
+        _LOGGER.info("Loading Russian accent dictionary from %s", args.dict_path)
+    else:
+        _LOGGER.info("Russian stress layer disabled; accent dictionary is not loaded")
+    normalizer = RussianTextNormalizer(
+        args.dict_path, enable_stress=args.enable_stress
+    )
 
     _LOGGER.info("Loading Supertonic 3 from %s", args.onnx_dir)
     tts = SupertonicTTS(args.onnx_dir)

@@ -34,6 +34,7 @@ No custom text normalization is done in this add-on beyond the two steps above.
 | `language` | `ru` | Supertonic language code (`ru`, `en`, ...) |
 | `quality` | `5` | Denoising steps, 2–16 |
 | `speed` | `1.0` | Speech speed, 0.5–2.0 |
+| `enable_stress` | `true` | Apply the Russian stress/ё dictionary; `false` sends unstressed text (numbers are still normalized) |
 
 Models and the accent dictionary are downloaded on the first start. The
 dictionary is checked against SHA-256 before use.
