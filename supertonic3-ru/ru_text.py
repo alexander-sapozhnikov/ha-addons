@@ -35,10 +35,10 @@ _NORMALIZE_OPTIONS = NormalizeOptions(
     enable_url_normalization=False,
 )
 
-# Sentence punctuation followed by whitespace. Not every whitespace is a
-# comma/dot sequence: decimal numbers like 23.5 do not match because there is
-# no whitespace after the dot.
-_SENTENCE_END_RE = re.compile(r"[.!?…]+(?:[\"'»”)\]]+)?(?=\s)")
+# Sentence punctuation followed by whitespace, or by the end of the current
+# chunk (a thought may end at a tool-call boundary). Decimal commas/dots like
+# 23,5 / 23.5 are protected explicitly below.
+_SENTENCE_END_RE = re.compile(r"[.!?…]+(?:[\"'»”)\]]+)?(?=\s|$)")
 
 # Common Russian and English abbreviations. A period after these is not a
 # sentence boundary. This list is intentionally conservative.
@@ -60,10 +60,10 @@ def pop_complete_sentences(
 ) -> tuple[list[str], str]:
     """Split complete sentences off a streaming buffer.
 
-    A split requires sentence punctuation followed by whitespace, so a dot in
-    a decimal number does not trigger synthesis of a partial sentence. The
-    final sentence is only emitted at SynthesizeStop or when the buffer grows
-    beyond max_chars.
+    A split uses sentence punctuation followed by whitespace or the current
+    chunk boundary, so a thought that ends before a tool call can be voiced
+    immediately. Dots in decimal numbers are protected. The final sentence is
+    emitted at SynthesizeStop or when the buffer grows beyond max_chars.
     """
     sentences: list[str] = []
 
@@ -108,6 +108,14 @@ def _find_sentence_split(buffer: str) -> tuple[int, int] | None:
             search_from = end
             continue
 
+        # A dot at the very end of the current chunk may be a decimal point
+        # ("23" + "."), with the fractional digit arriving in the next chunk.
+        # Do not cut a number in half; the follow-up chunk or Stop will finish it.
+        if end == len(buffer) and match.group(0) == "." and match.start() > 0:
+            if buffer[match.start() - 1].isdigit():
+                search_from = end
+                continue
+
         next_start = end
         while next_start < len(buffer) and buffer[next_start].isspace():
             next_start += 1
@@ -117,8 +125,17 @@ def _find_sentence_split(buffer: str) -> tuple[int, int] | None:
 def _is_abbreviation_or_initial(candidate: str) -> bool:
     text = candidate.rstrip(" \t\r\n\"'»”)]")
     lower = text.lower()
-    if any(lower.endswith(abbr.lower()) for abbr in _ABBREVIATIONS):
-        return True
+    for abbr in _ABBREVIATIONS:
+        abbr_lower = abbr.lower()
+        if not lower.endswith(abbr_lower):
+            continue
+        # "текст." ends with "т.", but that is not the abbreviation "т.".
+        # Only accept it when the abbreviation is a standalone token.
+        before = len(text) - len(abbr_lower)
+        if before == 0 or not (
+            text[before - 1].isalnum() or text[before - 1] in "-"
+        ):
+            return True
     return bool(_INITIAL_RE.search(text))
 
 
