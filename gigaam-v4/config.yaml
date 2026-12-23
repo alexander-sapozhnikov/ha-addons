@@ -1,5 +1,5 @@
 name: GigaAM v4 STT
-version: "1.0.0"
+version: "1.0.1"
 slug: gigaam_v4
 description: Wyoming GigaAM v4 (RU/EN) speech-to-text server on ONNX
 arch:
@@ -11,6 +11,8 @@ host_network: true
 options:
   GIGAAM_V4_VARIANT: rnnt
   HF_REPO: Altushkins/GigaAM-v4-onnx
+  WYOMING_URI: "tcp://0.0.0.0:10300"
 schema:
   GIGAAM_V4_VARIANT: "list(rnnt|ctc)"
   HF_REPO: str
+  WYOMING_URI: str
