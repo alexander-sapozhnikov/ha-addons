@@ -286,10 +286,24 @@ compare_snapshot() {
         return
     fi
     local before_hash after_hash
-    before_hash="$(sha256sum "$before_file" | awk '{print $1}')"
-    after_hash="$(sha256sum "$after_file" | awk '{print $1}')"
+    case "$name" in
+        iptables)
+            # iptables-save prints timestamps and per-chain packet/byte
+            # counters; those are volatile even when no rule changed.
+            before_hash="$(sed -E -e '/^#/d' -e 's/^(:[^ ]+ [A-Z]+) \[[0-9]+:[0-9]+\]$/\1/' "$before_file" | sha256sum | awk '{print $1}')"
+            after_hash="$(sed -E -e '/^#/d' -e 's/^(:[^ ]+ [A-Z]+) \[[0-9]+:[0-9]+\]$/\1/' "$after_file" | sha256sum | awk '{print $1}')"
+            ;;
+        nft)
+            before_hash="$(sed -E 's/counter packets [0-9]+ bytes [0-9]+/counter/g' "$before_file" | sha256sum | awk '{print $1}')"
+            after_hash="$(sed -E 's/counter packets [0-9]+ bytes [0-9]+/counter/g' "$after_file" | sha256sum | awk '{print $1}')"
+            ;;
+        *)
+            before_hash="$(sha256sum "$before_file" | awk '{print $1}')"
+            after_hash="$(sha256sum "$after_file" | awk '{print $1}')"
+            ;;
+    esac
     if [ "$before_hash" = "$after_hash" ]; then
-        log info "unchanged before/after: ${name} (sha256 ${before_hash:0:12})"
+        log info "unchanged before/after: ${name} (normalized hash ${before_hash:0:12})"
     else
         log warning "snapshot differs before/after: ${name}; inspect ${SNAP_DIR}"
     fi
@@ -300,6 +314,13 @@ compare_snapshot nft
 compare_snapshot ipset
 compare_snapshot ip_rule
 compare_snapshot ip_rule6
+
+if grep -q "awg-quick" "${SNAP_DIR}/after_iptables.txt" 2>/dev/null || \
+   grep -q "wg-quick-${IFACE}" "${SNAP_DIR}/after_nft.txt" 2>/dev/null; then
+    log warning "awg-quick firewall rules were found in the after snapshot"
+else
+    log info "no awg-quick firewall rules are present after startup"
+fi
 
 if [ "$PROBE_CODE" = "000" ]; then
     die "test target did not return an HTTP response through the VPN route"
