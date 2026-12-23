@@ -8,10 +8,15 @@ Personal Home Assistant OS add-on repository.
 - `silero-tts/` — Wyoming Silero TTS RU on ONNX Runtime, no PyTorch (port 10200, host network)
 - `supertonic3-ru/` — Wyoming Supertonic 3 RU TTS with streaming and ru-normalizr (port 10300)
 - `mcp-fetch/` — Fetch MCP server (Streamable HTTP on port 8905) for Home Assistant AI tools
+- `amneziawg-client/` — **experimental Stage 1** AmneziaWG 3.1 client with a single-IP test route (manual start)
 
 GigaAM and Silero use `host_network: true`; Supertonic uses a published port. Home
 Assistant connects to GigaAM at `127.0.0.1:10301`, Silero at `127.0.0.1:10200`,
 and Supertonic at `127.0.0.1:10300`.
+
+`amneziawg-client` also uses `host_network: true`, but starts manually and must not
+be enabled at boot during Stage 1. Its VPN config belongs at `/config/awg.conf`
+on HAOS and must never be committed to this repository.
 
 Model files are cached in the add-on's persistent `/data` directory:
 

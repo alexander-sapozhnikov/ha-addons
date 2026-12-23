@@ -1,0 +1,7 @@
+.git
+*.conf
+*.vpn
+*.key
+secrets/
+__pycache__/
+*.pyc

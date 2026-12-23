@@ -1,0 +1,34 @@
+name: AmneziaWG Client
+version: "0.1.0"
+slug: amneziawg_client
+description: >-
+  Stage 1 prototype: AmneziaWG 3.1 client on the HAOS host network with a
+  single-IP test route only. Manual start; experimental.
+url: https://github.com/alexander-sapozhnikov/ha-addons/tree/main/amneziawg-client
+arch:
+  - amd64
+stage: experimental
+startup: application
+boot: manual
+init: false
+host_network: true
+privileged:
+  - NET_ADMIN
+devices:
+  - /dev/net/tun
+map:
+  - type: homeassistant_config
+    path: /config
+    read_only: true
+options:
+  vpn_config: /config/awg.conf
+  test_ip: ""
+  interface: awgtest0
+  log_level: info
+  probe_host: ""
+schema:
+  vpn_config: str
+  test_ip: str
+  interface: match(^[a-zA-Z0-9_-]{1,15}$)
+  log_level: list(error|warning|info|debug)
+  probe_host: str
