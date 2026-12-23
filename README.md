@@ -10,6 +10,7 @@ Personal Home Assistant OS add-on repository.
 - `mcp-fetch/` — Fetch MCP server (Streamable HTTP on port 8905) for Home Assistant AI tools
 - `amneziawg-client/` — **experimental Stage 1** AmneziaWG 3.1 client with a single-IP test route (manual start)
 - `amneziawg-proxy/` — **experimental test harness** full-tunnel AmneziaWG HTTP proxy for Browser/Playwright
+- `amneziawg-full/` — **experimental** full IPv4 host default route with LAN/VPS exceptions, for temporary Spotify setup
 
 GigaAM and Silero use `host_network: true`; Supertonic uses a published port. Home
 Assistant connects to GigaAM at `127.0.0.1:10301`, Silero at `127.0.0.1:10200`,
@@ -22,6 +23,10 @@ on HAOS and must never be committed to this repository.
 `amneziawg-proxy` is an isolated test harness used only to verify that traffic can
 exit through the VPN. It uses its own network namespace and is not required for the
 Stage 1 host-network prototype.
+
+`amneziawg-full` is a temporary host-network full-tunnel test that keeps the original
+default route as fallback and excludes explicit VPS/direct IPs. It is not a substitute
+for the planned selective routing stage.
 
 Model files are cached in the add-on's persistent `/data` directory:
 

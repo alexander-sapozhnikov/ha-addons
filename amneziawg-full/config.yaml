@@ -1,0 +1,34 @@
+name: AmneziaWG Full Test
+version: "0.1.0"
+slug: amneziawg_full
+description: >-
+  Experimental full IPv4 default route through AmneziaWG with LAN and direct
+  VPS exceptions. Keeps the original default route as fallback.
+url: https://github.com/alexander-sapozhnikov/ha-addons/tree/main/amneziawg-full
+arch:
+  - amd64
+stage: experimental
+startup: application
+boot: manual
+init: false
+host_network: true
+privileged:
+  - NET_ADMIN
+devices:
+  - /dev/net/tun
+map:
+  - type: homeassistant_config
+    path: /config
+    read_only: true
+options:
+  vpn_config: /config/awg.conf
+  direct_ips: []
+  direct_hosts: []
+  log_level: info
+schema:
+  vpn_config: str
+  direct_ips:
+    - str
+  direct_hosts:
+    - str
+  log_level: list(error|warning|info|debug)
