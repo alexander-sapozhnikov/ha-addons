@@ -7,7 +7,7 @@ VOICE=$(    jq -r '.voice    // "F2"'   "${OPTIONS}")
 LANGUAGE=$( jq -r '.language // "ru"'   "${OPTIONS}")
 QUALITY=$(  jq -r '.quality  // 5'      "${OPTIONS}")
 SPEED=$(    jq -r '.speed    // 1.0'    "${OPTIONS}")
-STRESS_ENABLED=$(jq -r '.enable_stress // true' "${OPTIONS}")
+STRESS_ENABLED=$(jq -r 'if .enable_stress == null then true else .enable_stress end' "${OPTIONS}")
 
 MODEL_DIR=/data/models/onnx
 STYLE_DIR=/data/models/voice_styles

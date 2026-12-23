@@ -1,6 +1,6 @@
 name: "Supertonic 3 RU TTS"
 description: "On-device Russian TTS via Wyoming: Supertonic 3, ru-normalizr numbers, stress/ё dictionary, streaming."
-version: "1.1.0"
+version: "1.1.1"
 slug: "supertonic3_ru"
 init: false
 startup: "services"
