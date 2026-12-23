@@ -1,0 +1,30 @@
+name: AmneziaWG Proxy Test
+version: "0.1.0"
+slug: amneziawg_proxy
+description: >-
+  Experimental full-tunnel AmneziaWG HTTP proxy for testing Browser/Playwright
+  through VPN. Uses only its own add-on network namespace; no host_network.
+url: https://github.com/alexander-sapozhnikov/ha-addons/tree/main/amneziawg-proxy
+arch:
+  - amd64
+stage: experimental
+startup: application
+boot: manual
+init: false
+host_network: false
+privileged:
+  - NET_ADMIN
+devices:
+  - /dev/net/tun
+map:
+  - type: homeassistant_config
+    path: /config
+    read_only: true
+options:
+  vpn_config: /config/awg.conf
+  listen_port: 1080
+  log_level: info
+schema:
+  vpn_config: str
+  listen_port: int(1024,65535)
+  log_level: list(error|warning|info|debug)
