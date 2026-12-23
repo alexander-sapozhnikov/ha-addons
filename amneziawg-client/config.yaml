@@ -1,5 +1,5 @@
 name: AmneziaWG Client
-version: "0.1.0"
+version: "0.1.1"
 slug: amneziawg_client
 description: >-
   Stage 1 prototype: AmneziaWG 3.1 client on the HAOS host network with a

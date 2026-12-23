@@ -88,9 +88,9 @@ cleanup() {
 }
 
 trap cleanup EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
-trap 'exit 129' HUP
+trap 'exit 0' INT
+trap 'exit 0' TERM
+trap 'exit 0' HUP
 
 if [ ! -r "$OPTIONS_FILE" ]; then
     die "options file is missing or unreadable"
@@ -276,6 +276,31 @@ log info "transfer counters: ${TRANSFER:-unavailable}"
 
 snapshot after
 log info "after snapshots: $SNAP_DIR"
+
+compare_snapshot() {
+    local name="$1"
+    local before_file="${SNAP_DIR}/before_${name}.txt"
+    local after_file="${SNAP_DIR}/after_${name}.txt"
+    if [ ! -e "$before_file" ] || [ ! -e "$after_file" ]; then
+        log debug "snapshot comparison skipped: $name"
+        return
+    fi
+    local before_hash after_hash
+    before_hash="$(sha256sum "$before_file" | awk '{print $1}')"
+    after_hash="$(sha256sum "$after_file" | awk '{print $1}')"
+    if [ "$before_hash" = "$after_hash" ]; then
+        log info "unchanged before/after: ${name} (sha256 ${before_hash:0:12})"
+    else
+        log warning "snapshot differs before/after: ${name}; inspect ${SNAP_DIR}"
+    fi
+}
+
+compare_snapshot iptables
+compare_snapshot nft
+compare_snapshot ipset
+compare_snapshot ip_rule
+compare_snapshot ip_rule6
+
 if [ "$PROBE_CODE" = "000" ]; then
     die "test target did not return an HTTP response through the VPN route"
 fi
