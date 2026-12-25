@@ -200,6 +200,7 @@ class TeraHandler(AsyncEventHandler):
             return
 
         tagged = ensure_language_tags(sentence, language)
+        _LOGGER.debug("Language-tagged text: %r", tagged)
         _LOGGER.info(
             "Synthesize | voice=%s language=%s text=%r",
             voice,
