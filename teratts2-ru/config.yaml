@@ -1,0 +1,41 @@
+name: "TeraTTSv2 RU TTS"
+description: "On-device Russian/English TTS via Wyoming: TeraTTSv2 ONNX, distilled sampler, automatic language tags, streaming. Powered by TeraTTSv2 by TeraSpace."
+version: "0.1.0"
+slug: "teratts2_ru"
+init: false
+startup: "services"
+boot: "auto"
+homeassistant_api: false
+auth_api: false
+ingress: false
+
+arch:
+  - amd64
+
+ports:
+  10302/tcp: 10302
+ports_description:
+  10302/tcp: "Wyoming TTS protocol"
+
+backup_exclude:
+  - "huggingface/**"
+
+options:
+  voice: "ru_f1"
+  language: "ru"
+  duration_scale: 1.0
+  threads: 4
+  ruaccent_mode: "full"
+  diffusion_model: "distilled"
+  debug_logging: false
+
+schema:
+  voice: "list(ru_f1|ru_m5|ru_f2|ru_m1|eng_f3|eng_f4_whisper|eng_f5|eng_m2_whisper|eng_m3|eng_m4)"
+  language: "list(ru|en)"
+  duration_scale: "float(0.5,2.0)"
+  threads: "int(1,8)"
+  ruaccent_mode: "list(full|dictionary)"
+  diffusion_model: "list(distilled|teacher)"
+  debug_logging: bool
+
+url: "https://github.com/alexander-sapozhnikov/ha-addons"

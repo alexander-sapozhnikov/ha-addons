@@ -1,0 +1,6 @@
+wyoming>=1.9.0
+onnxruntime>=1.16.0,<2.0
+numpy>=1.24,<2.0
+transformers==4.57.6
+huggingface_hub>=0.23
+num2words>=0.5.13,<0.6
