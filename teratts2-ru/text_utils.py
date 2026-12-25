@@ -11,23 +11,60 @@ _LATIN_RE = re.compile(r"[A-Za-z]")
 
 
 def ensure_language_tags(text: str, default_lang: str = "ru") -> str:
-    """Wrap untagged text in <ru> or <en> based on its script.
+    """Wrap untagged text in <ru> or <en> segments based on its script.
 
     Text that already contains a Tera language tag is left untouched.
-    Mixed Cyrillic/Latin text is treated as Russian; this is the behaviour
-    used by the model's own examples for Russian speech with English names.
+    Mixed Cyrillic/Latin text is split into contiguous script runs, so an
+    English phrase inside a Russian sentence gets its own <en> segment.
+    Punctuation, spaces and digits stay with the language segment they
+    follow. Text with no letters uses the configured fallback language.
     """
     if _LANGUAGE_TAG_RE.search(text):
         return text
 
-    if _CYRILLIC_RE.search(text):
-        lang = "ru"
-    elif _LATIN_RE.search(text):
-        lang = "en"
-    else:
-        lang = default_lang if default_lang in ("ru", "en") else "ru"
+    if not text:
+        return text
 
-    return f"<{lang}>{text}</{lang}>"
+    fallback = default_lang if default_lang in ("ru", "en") else "ru"
+    segments: list[tuple[str, str]] = []
+    current_lang: str | None = None
+    current: list[str] = []
+    pending: list[str] = []
+
+    for char in text:
+        if _CYRILLIC_RE.match(char):
+            lang = "ru"
+        elif _LATIN_RE.match(char):
+            lang = "en"
+        else:
+            if current_lang is None:
+                pending.append(char)
+            else:
+                current.append(char)
+            continue
+
+        if current_lang is None:
+            current_lang = lang
+            current = pending + [char]
+            pending = []
+        elif lang != current_lang:
+            segments.append((current_lang, "".join(current)))
+            current_lang = lang
+            current = [char]
+        else:
+            current.append(char)
+
+    if current_lang is not None:
+        segments.append((current_lang, "".join(current)))
+    elif pending:
+        segments.append((fallback, "".join(pending)))
+
+    if not segments:
+        return text
+
+    return "".join(
+        f"<{lang}>{segment}</{lang}>" for lang, segment in segments
+    )
 
 
 def pop_complete_sentences(

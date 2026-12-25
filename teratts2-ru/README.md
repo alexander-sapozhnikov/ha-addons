@@ -13,7 +13,9 @@ Text-to-speech powered by
   Face on first start and then synthesizes locally.
 - **Russian and English.** Text is automatically wrapped in the required
   `<ru>…</ru>` or `<en>…</en>` tags when the caller does not provide them.
-  Text that already contains tags is passed through unchanged.
+  Mixed-language sentences are split into script runs, so an English phrase
+  inside Russian text gets its own `<en>` segment (and vice versa). Text that
+  already contains tags is passed through unchanged.
 - **Distilled sampler** by default (`distilled`), with optional `teacher`.
 - **Russian stress marking** and number expansion are handled by the
   TeraTTSv2 runtime. `ruaccent_mode: full` uses the bundled neural graphs;
