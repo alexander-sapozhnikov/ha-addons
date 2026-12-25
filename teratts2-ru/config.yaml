@@ -1,6 +1,6 @@
 name: "TeraTTSv2 RU TTS"
 description: "On-device Russian/English TTS via Wyoming: TeraTTSv2 ONNX, distilled sampler, automatic language tags, streaming. Powered by TeraTTSv2 by TeraSpace."
-version: "0.1.0"
+version: "0.1.1"
 slug: "teratts2_ru"
 init: false
 startup: "services"
