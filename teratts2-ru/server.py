@@ -129,7 +129,7 @@ class TeraHandler(AsyncEventHandler):
     async def _send_info(self) -> None:
         voices = []
         for name in self.tts.voices:
-            language = "ru-RU" if name.startswith("ru_") else "en-US"
+            language = "ru" if name.startswith("ru_") else "en"
             voices.append(
                 TtsVoice(
                     name=name,
