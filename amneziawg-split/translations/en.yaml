@@ -41,10 +41,10 @@ configuration:
     name: Refresh interval (seconds)
     description: Host Spotify refresh and client gateway status interval.
   stale_after:
-    name: Host route grace period (seconds)
+    name: Route grace period (seconds)
     description: >-
-      Unseen Spotify host routes are removed after this time. The client
-      dynamic set uses the actual DNS TTL instead.
+      Grace period for unseen Spotify routes and the minimum lifetime of a
+      client dynamic route. Client routes use max(DNS TTL, this value).
   log_level:
     name: Log level
     description: Use debug to see DNS query names for discovering missing domains.
