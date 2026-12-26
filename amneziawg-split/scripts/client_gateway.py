@@ -53,6 +53,16 @@ SPOTIFY_CLIENT_DOMAINS = (
     "scdn.co",
 )
 
+# Captive-portal/network-status probes used by Google TV/Tizen devices.  They
+# must not be left direct when Google is blocked by the ISP: the TV then
+# considers the network unavailable and apps such as YouTube refuse to load.
+CLIENT_CONNECTIVITY_DOMAINS = (
+    "clients3.google.com",
+    "clients4.google.com",
+    "connectivitycheck.gstatic.com",
+    "connectivitycheck.android.com",
+)
+
 YOUTUBE_DOMAINS = (
     "youtube.com",
     "youtu.be",
@@ -258,6 +268,7 @@ class ClientGateway:
         domains: set[str] = set()
         if self.mode == "domains":
             domains.update(SPOTIFY_CLIENT_DOMAINS)
+            domains.update(CLIENT_CONNECTIVITY_DOMAINS)
             if self.youtube_enabled:
                 domains.update(YOUTUBE_DOMAINS)
             for value in extra_domains:

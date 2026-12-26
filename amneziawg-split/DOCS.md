@@ -1,6 +1,6 @@
 # AmneziaWG Split — Spotify + selected LAN clients (experimental)
 
-Version 0.2.1 adds an optional, default-off **LAN client gateway**. It is
+Version 0.2.2 adds an optional, default-off **LAN client gateway**. It is
 independent of the existing host Spotify route manager, so a problem with the
 client gateway does not remove the working Spotify routes.
 
@@ -111,8 +111,13 @@ add-on.** The tunnel is not hot-reloaded.
   queries in the add-on log.
 
 In `domains` mode the client list also always includes the broad Spotify
-domains `spotify.com`, `spotifycdn.com` and `scdn.co`, so client devices do not
-lose Spotify routing if they use it.
+domains `spotify.com`, `spotifycdn.com`, `scdn.co` and the narrow Google
+connectivity-check endpoints `clients3.google.com`, `clients4.google.com`,
+`connectivitycheck.gstatic.com` and `connectivitycheck.android.com`. The
+latter are not YouTube content and do not route all Google traffic; without
+them a TV whose ISP blocks Google connectivity probes can falsely conclude
+that the network is unavailable. The optional YouTube profile adds the
+YouTube domains listed above.
 
 No static YouTube IP addresses are configured. YouTube addresses come only
 from DNS answers and are inserted into a timeout-enabled nftables set.
