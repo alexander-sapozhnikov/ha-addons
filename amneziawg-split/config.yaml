@@ -1,5 +1,5 @@
 name: AmneziaWG Spotify Split
-version: "0.2.1"
+version: "0.2.2"
 slug: amneziawg_split
 description: >-
   Spotify-only IPv4 routing through AmneziaWG. Keeps the host default route
