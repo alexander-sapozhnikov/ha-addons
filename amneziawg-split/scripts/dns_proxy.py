@@ -238,6 +238,27 @@ class DnsProxy:
     def alive(self) -> bool:
         return bool(self._threads) and all(t.is_alive() for t in self._threads)
 
+    def prime(self, names: Iterable[str]) -> None:
+        """Populate the dynamic set for selected names at startup.
+
+        Clients can keep an A record cached across a client-gateway restart.
+        Resolving the selected apex names once keeps their routes present even
+        while the client only issues AAAA queries or reuses its DNS cache.
+        """
+        if not self.nft_set:
+            return
+        for name in sorted({n.strip(".").lower() for n in names}):
+            try:
+                query = dns.message.make_query(name, "A", use_edns=False)
+                wire = query.to_wire()
+                response = self.forward_udp(wire)
+                if response:
+                    self.observe(wire, response)
+            except Exception as err:  # noqa: BLE001 - warm-up is best effort
+                self.logger.debug(
+                    "DNS prime failed for %s: %s", name, err.__class__.__name__
+                )
+
     def _forward_udp(self, data: bytes) -> bytes | None:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
             sock.settimeout(DNS_IO_TIMEOUT_S)

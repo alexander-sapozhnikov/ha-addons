@@ -839,6 +839,13 @@ table ip {NFT_NAT_TABLE} {{
             logger=self.logger,
         )
         self._dns_proxy.start()
+        if manager and self.domains:
+            threading.Thread(
+                target=self._dns_proxy.prime,
+                args=(self.domains,),
+                name="dns-prime",
+                daemon=True,
+            ).start()
 
     def _write_ready(self) -> None:
         if self.ready_file:
