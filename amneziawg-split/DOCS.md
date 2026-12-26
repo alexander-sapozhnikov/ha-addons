@@ -1,6 +1,6 @@
 # AmneziaWG Split — Spotify + selected LAN clients (experimental)
 
-Version 0.2.2 adds an optional, default-off **LAN client gateway**. It is
+Version 0.2.3 adds an optional, default-off **LAN client gateway**. It is
 independent of the existing host Spotify route manager, so a problem with the
 client gateway does not remove the working Spotify routes.
 
@@ -176,7 +176,9 @@ small DNS proxy therefore sits in front of dnsmasq:
    records after a CNAME), then adds/refreshes the address in the nftables
    timeout set using the DNS TTL with a minimum of `stale_after`.
 4. The response is sent to the client only after the set update is attempted,
-   so the first connection can see the new route.
+   so the first connection can see the new route. On startup the gateway also
+   resolves every selected domain once in a background worker, so routes exist
+   even if a client still has the A record cached from before a restart.
 5. Addresses expire by the kernel TTL/timeout. A later DNS answer refreshes an
    existing element's timeout; old addresses are removed when their timeout
    expires.
