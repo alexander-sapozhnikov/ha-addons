@@ -10,16 +10,23 @@ DATA_DIR="/data"
 OPTIONS_FILE="${DATA_DIR}/options.json"
 IFACE="awgspot0"
 VPN_CONFIG=""
+CONFIG_SOURCE="file"
 LOG_LEVEL="info"
 REFRESH_INTERVAL="60"
 STALE_AFTER="1800"
+CLIENT_ROUTING_ENABLED="false"
 _LOG_THRESHOLD=20
 
 TMP_DIR=""
 TMP_CONF=""
 META_FILE=""
 READY_FILE=""
+CLIENT_READY_FILE=""
+CLIENT_PID=""
+CLIENT_ACTIVE=0
 MANAGER_PID=""
+ROUTE_MANAGER_DEAD=0
+CLIENT_DEGRADED=0
 
 log_level_num() {
     case "$1" in
@@ -52,6 +59,17 @@ cleanup() {
     set +e
 
     log info "cleanup started"
+    if [ -n "${CLIENT_PID:-}" ] && kill -0 "$CLIENT_PID" >/dev/null 2>&1; then
+        kill -TERM "$CLIENT_PID" >/dev/null 2>&1
+        for _ in $(seq 1 30); do
+            kill -0 "$CLIENT_PID" >/dev/null 2>&1 || break
+            sleep 0.2
+        done
+        if kill -0 "$CLIENT_PID" >/dev/null 2>&1; then
+            kill -KILL "$CLIENT_PID" >/dev/null 2>&1
+        fi
+        wait "$CLIENT_PID" >/dev/null 2>&1
+    fi
     if [ -n "${MANAGER_PID:-}" ] && kill -0 "$MANAGER_PID" >/dev/null 2>&1; then
         kill -TERM "$MANAGER_PID" >/dev/null 2>&1
         for _ in $(seq 1 25); do
@@ -85,16 +103,20 @@ if [ ! -r "$OPTIONS_FILE" ]; then
     die "options file is missing or unreadable"
 fi
 VPN_CONFIG="$(jq -r '.vpn_config // empty' "$OPTIONS_FILE")"
+CONFIG_SOURCE="$(jq -r '.config_source // "file"' "$OPTIONS_FILE")"
 LOG_LEVEL="$(jq -r '.log_level // "info"' "$OPTIONS_FILE")"
 REFRESH_INTERVAL="$(jq -r '.refresh_interval // 60' "$OPTIONS_FILE")"
 STALE_AFTER="$(jq -r '.stale_after // 1800' "$OPTIONS_FILE")"
+CLIENT_ROUTING_ENABLED="$(jq -r '.client_routing_enabled // false' "$OPTIONS_FILE")"
 _LOG_THRESHOLD="$(log_level_num "$LOG_LEVEL")"
 
 log info "amneziawg-split starting: Spotify-only routing"
 log info "interface=$IFACE"
 log info "VPN config contents and private keys are never logged"
-[ -n "$VPN_CONFIG" ] || die "vpn_config option is empty"
-[ -r "$VPN_CONFIG" ] || die "VPN config not found or unreadable: $VPN_CONFIG"
+case "$CONFIG_SOURCE" in
+    file|inline) ;;
+    *) die "config_source must be file or inline" ;;
+esac
 [ -c /dev/net/tun ] || die "/dev/net/tun is not available"
 if ip link show dev "$IFACE" >/dev/null 2>&1; then
     die "interface $IFACE already exists"
@@ -131,9 +153,25 @@ TMP_DIR="$(mktemp -d /tmp/amneziawg-split.XXXXXX)"
 TMP_CONF="${TMP_DIR}/${IFACE}.conf"
 META_FILE="${TMP_DIR}/metadata.json"
 READY_FILE="${TMP_DIR}/ready"
+CLIENT_READY_FILE="${TMP_DIR}/client-ready"
+
+if [ "$CONFIG_SOURCE" = "inline" ]; then
+    INLINE_CONFIG="${TMP_DIR}/vpn-inline.conf"
+    if ! python3 /scripts/materialize_inline_config.py "$OPTIONS_FILE" "$INLINE_CONFIG"; then
+        die "inline VPN config could not be materialized; no route changes were made"
+    fi
+    chmod 600 "$INLINE_CONFIG"
+    INPUT_CONFIG="$INLINE_CONFIG"
+    log info "VPN config source: inline (materialized as a private temporary file)"
+else
+    [ -n "$VPN_CONFIG" ] || die "vpn_config option is empty"
+    [ -r "$VPN_CONFIG" ] || die "VPN config not found or unreadable: $VPN_CONFIG"
+    INPUT_CONFIG="$VPN_CONFIG"
+    log info "VPN config source: file"
+fi
 
 if ! python3 /scripts/prepare_tunnel_config.py \
-    --input "$VPN_CONFIG" \
+    --input "$INPUT_CONFIG" \
     --output "$TMP_CONF" \
     --metadata-out "$META_FILE"; then
     die "VPN config validation failed; no route changes were made"
@@ -150,6 +188,7 @@ ip link show dev "$IFACE" >/dev/null 2>&1 || die "VPN interface $IFACE was not c
 if ip -4 route show default 2>/dev/null | grep -q "dev ${IFACE}"; then
     die "unexpected default route through $IFACE after interface start"
 fi
+log info "sysctl: ip_forward=$(cat /proc/sys/net/ipv4/ip_forward 2>/dev/null || echo '?') all.rp_filter=$(cat /proc/sys/net/ipv4/conf/all/rp_filter 2>/dev/null || echo '?') ${IFACE}.rp_filter=$(cat /proc/sys/net/ipv4/conf/${IFACE}/rp_filter 2>/dev/null || echo '?')"
 
 python3 /scripts/route_manager.py \
     --interface "$IFACE" \
@@ -207,15 +246,78 @@ case "$NON_SPOTIFY_ROUTE" in
     *) log debug "non-Spotify route check: $NON_SPOTIFY_ROUTE" ;;
 esac
 
+if [ "$CLIENT_ROUTING_ENABLED" = "true" ]; then
+    python3 /scripts/client_gateway.py \
+        --interface "$IFACE" \
+        --options "$OPTIONS_FILE" \
+        --metadata "$META_FILE" \
+        --ready-file "$CLIENT_READY_FILE" \
+        --log-level "$LOG_LEVEL" &
+    CLIENT_PID=$!
+    CLIENT_READY=0
+    log info "LAN client gateway starting (pid $CLIENT_PID)"
+    for _ in $(seq 1 60); do
+        if ! kill -0 "$CLIENT_PID" >/dev/null 2>&1; then
+            wait "$CLIENT_PID" || true
+            CLIENT_PID=""
+            break
+        fi
+        if [ -s "$CLIENT_READY_FILE" ]; then
+            CLIENT_READY=1
+            break
+        fi
+        sleep 1
+    done
+    if [ "$CLIENT_READY" = "1" ]; then
+        CLIENT_ACTIVE=1
+        log info "LAN client gateway ready"
+    else
+        if [ -n "$CLIENT_PID" ] && kill -0 "$CLIENT_PID" >/dev/null 2>&1; then
+            kill -TERM "$CLIENT_PID" >/dev/null 2>&1
+            for _ in $(seq 1 30); do
+                kill -0 "$CLIENT_PID" >/dev/null 2>&1 || break
+                sleep 0.2
+            done
+            if kill -0 "$CLIENT_PID" >/dev/null 2>&1; then
+                kill -KILL "$CLIENT_PID" >/dev/null 2>&1
+            fi
+            wait "$CLIENT_PID" >/dev/null 2>&1
+        fi
+        CLIENT_PID=""
+        CLIENT_ACTIVE=0
+        log error "LAN client routing failed to start; Spotify-only routing continues"
+    fi
+fi
+
 log info "selective Spotify tunnel is active; non-Spotify traffic uses the original default route"
 while true; do
     sleep 10
-    if ! ip link show dev "$IFACE" >/dev/null 2>&1; then
-        die "VPN interface $IFACE disappeared"
+    if [ "$CLIENT_ACTIVE" = "1" ] && ! kill -0 "$CLIENT_PID" >/dev/null 2>&1; then
+        wait "$CLIENT_PID" >/dev/null 2>&1 || true
+        CLIENT_PID=""
+        CLIENT_ACTIVE=0
+        log error "LAN client gateway exited; direct traffic still uses the original route, but client DNS/routing is no longer active"
     fi
-    if ! kill -0 "$MANAGER_PID" >/dev/null 2>&1; then
-        wait "$MANAGER_PID" || true
-        die "route manager exited"
+    if ! ip link show dev "$IFACE" >/dev/null 2>&1; then
+        if [ "$CLIENT_ACTIVE" = "1" ]; then
+            if [ "$CLIENT_DEGRADED" = "0" ]; then
+                log error "VPN interface $IFACE disappeared; selected LAN traffic stays blackholed, direct traffic and DNS continue. Restart the add-on to restore VPN."
+                CLIENT_DEGRADED=1
+            fi
+        else
+            die "VPN interface $IFACE disappeared"
+        fi
+    elif [ "$ROUTE_MANAGER_DEAD" = "0" ] && ! kill -0 "$MANAGER_PID" >/dev/null 2>&1; then
+        wait "$MANAGER_PID" >/dev/null 2>&1 || true
+        ROUTE_MANAGER_DEAD=1
+        if [ "$CLIENT_ACTIVE" = "1" ]; then
+            if [ "$CLIENT_DEGRADED" = "0" ]; then
+                log error "Spotify route manager exited; LAN client gateway remains active, but host Spotify routing may be degraded. Restart the add-on to restore the Spotify route manager."
+                CLIENT_DEGRADED=1
+            fi
+        else
+            die "route manager exited"
+        fi
     fi
     if ip -4 route show default 2>/dev/null | grep -q "dev ${IFACE}"; then
         die "default route unexpectedly changed to $IFACE"

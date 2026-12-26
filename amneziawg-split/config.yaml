@@ -1,9 +1,10 @@
 name: AmneziaWG Spotify Split
-version: "0.1.0"
+version: "0.2.0"
 slug: amneziawg_split
 description: >-
   Spotify-only IPv4 routing through AmneziaWG. Keeps the host default route
   direct and routes only Spotify API, playback and artwork destinations.
+  Optionally acts as a selective gateway and DNS server for LAN clients.
 url: https://github.com/alexander-sapozhnikov/ha-addons/tree/main/amneziawg-split
 arch:
   - amd64
@@ -21,13 +22,29 @@ map:
     path: /config
     read_only: true
 options:
+  config_source: file
   vpn_config: /config/awg.conf
+  vpn_config_inline: ""
+  client_routing_enabled: false
+  vpn_clients: []
+  client_routing_mode: domains
+  youtube_enabled: false
+  extra_domains: []
   extra_hosts: []
   refresh_interval: 60
   stale_after: 1800
   log_level: info
 schema:
+  config_source: list(file|inline)
   vpn_config: str
+  vpn_config_inline: str
+  client_routing_enabled: bool
+  vpn_clients:
+    - str
+  client_routing_mode: list(domains|all)
+  youtube_enabled: bool
+  extra_domains:
+    - str
   extra_hosts:
     - str
   refresh_interval: int(15,3600)
