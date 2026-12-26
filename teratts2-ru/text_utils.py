@@ -16,8 +16,10 @@ def ensure_language_tags(text: str, default_lang: str = "ru") -> str:
     Text that already contains a Tera language tag is left untouched.
     Mixed Cyrillic/Latin text is split into contiguous script runs, so an
     English phrase inside a Russian sentence gets its own <en> segment.
-    Punctuation, spaces and digits stay with the language segment they
-    follow. Text with no letters uses the configured fallback language.
+    ASCII digits are always assigned to the Russian segment, so Tera expands
+    numbers in Russian even in an English context. Punctuation and spaces
+    stay with the preceding segment. Text with no letters uses the configured
+    fallback language.
     """
     if _LANGUAGE_TAG_RE.search(text):
         return text
@@ -32,7 +34,7 @@ def ensure_language_tags(text: str, default_lang: str = "ru") -> str:
     pending: list[str] = []
 
     for char in text:
-        if _CYRILLIC_RE.match(char):
+        if _CYRILLIC_RE.match(char) or char.isascii() and char.isdigit():
             lang = "ru"
         elif _LATIN_RE.match(char):
             lang = "en"
