@@ -809,7 +809,12 @@ table ip {NFT_NAT_TABLE} {{
 
     def _start_dns_proxy(self) -> None:
         manager = (
-            NftSetManager(NFT_FILTER_TABLE, DOMAIN_SET, self.logger)
+            NftSetManager(
+                NFT_FILTER_TABLE,
+                DOMAIN_SET,
+                self.logger,
+                min_ttl=self.stale_after,
+            )
             if self.mode == "domains"
             else None
         )

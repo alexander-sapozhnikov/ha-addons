@@ -5,8 +5,11 @@ The Alpine dnsmasq build does not provide nftset, and upstream dnsmasq's
 nftset/ipset code does not pass per-record TTLs (nor refresh an existing
 element's timeout).  This proxy therefore forwards DNS to a loopback dnsmasq
 instance, observes the answers for selected domains, and updates an nftables
-set with the actual A-record TTLs.  The lookup response is sent only after the
-set update has been attempted, so a client's connection uses the new route.
+set with A-record TTLs.  A configurable grace period keeps an address in the
+set at least as long as stale_after, because a client can keep using a cached
+address for a long-lived connection.  The lookup response is sent only after
+the set update has been attempted, so a client's connection uses the new
+route.
 """
 
 from __future__ import annotations
@@ -23,17 +26,24 @@ import dns.message
 import dns.rdatatype
 
 
-MIN_SET_TTL_S = 30
+DEFAULT_MIN_SET_TTL_S = 30
 DNS_IO_TIMEOUT_S = 5.0
 
 
 class NftSetManager:
     """Add discovered IPv4 addresses to a timeout-enabled nftables set."""
 
-    def __init__(self, table: str, set_name: str, logger: logging.Logger) -> None:
+    def __init__(
+        self,
+        table: str,
+        set_name: str,
+        logger: logging.Logger,
+        min_ttl: int = DEFAULT_MIN_SET_TTL_S,
+    ) -> None:
         self.table = table
         self.set_name = set_name
         self.logger = logger
+        self.min_ttl = max(int(min_ttl), DEFAULT_MIN_SET_TTL_S)
         self._lock = threading.Lock()
 
     def _validate(self, value: str) -> str | None:
@@ -53,7 +63,7 @@ class NftSetManager:
                 ip = self._validate(value)
                 if not ip:
                     continue
-                pending.append((ip, max(int(ttl), MIN_SET_TTL_S)))
+                pending.append((ip, max(int(ttl), self.min_ttl)))
 
             if not pending:
                 return

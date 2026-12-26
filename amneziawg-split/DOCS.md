@@ -1,6 +1,6 @@
 # AmneziaWG Split — Spotify + selected LAN clients (experimental)
 
-Version 0.2.0 adds an optional, default-off **LAN client gateway**. It is
+Version 0.2.1 adds an optional, default-off **LAN client gateway**. It is
 independent of the existing host Spotify route manager, so a problem with the
 client gateway does not remove the working Spotify routes.
 
@@ -103,9 +103,10 @@ add-on.** The tunnel is not hot-reloaded.
 - `extra_hosts` — existing host-route option. In `domains` mode its valid
   domain names are also added to the client domain list.
 - `refresh_interval` — refresh/status interval (15–3600 seconds).
-- `stale_after` — used by the **host** Spotify route manager as the grace
-  period for unseen routes. The client dynamic set uses the actual DNS A-record
-  TTL; it is not governed by `stale_after`.
+- `stale_after` — grace period for unseen host routes **and** the minimum time a
+  client dynamic A-record stays in the nft set. The effective client timeout
+  is `max(DNS TTL, stale_after)`. This keeps short-TTL CDN addresses from
+  disappearing under an already established client connection.
 - `log_level` — `error`, `warning`, `info`, `debug`. Use `debug` to see DNS
   queries in the add-on log.
 
@@ -168,11 +169,12 @@ small DNS proxy therefore sits in front of dnsmasq:
 2. The proxy forwards the query to loopback dnsmasq on `127.0.0.1:1053`.
 3. For selected domains, the proxy reads every A record (including the final A
    records after a CNAME), then adds/refreshes the address in the nftables
-   timeout set using the DNS TTL.
+   timeout set using the DNS TTL with a minimum of `stale_after`.
 4. The response is sent to the client only after the set update is attempted,
    so the first connection can see the new route.
-5. Addresses expire by the kernel TTL. A later DNS answer refreshes an existing
-   element's timeout; old addresses are removed when their timeout expires.
+5. Addresses expire by the kernel TTL/timeout. A later DNS answer refreshes an
+   existing element's timeout; old addresses are removed when their timeout
+   expires.
 
 The proxy handles both UDP and TCP DNS. AAAA answers are suppressed by dnsmasq
 for these clients, so clients use IPv4 for selected services without globally
@@ -193,8 +195,10 @@ disabling IPv6.
   device that explicitly queries `192.168.0.116:5335` can use the resolver.
 - The proxy and dnsmasq are per-add-on processes. If the add-on stops, client
   DNS and the gateway stop. Revert the TV to the router before stopping.
-- `stale_after` does not shorten client DNS TTLs. The authoritative answer's
-  TTL is used (minimum 30 seconds for very short TTLs).
+- A client dynamic address is kept for `max(DNS TTL, stale_after)`. The TTL
+  still refreshes the nft timeout; the grace period prevents a short-TTL CDN
+  address from disappearing while the TV still has a cached address or a
+  long-lived connection. Old addresses are removed after that expiry.
 
 ## IPv6
 
