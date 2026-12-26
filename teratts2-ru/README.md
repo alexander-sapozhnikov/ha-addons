@@ -14,8 +14,9 @@ Text-to-speech powered by
 - **Russian and English.** Text is automatically wrapped in the required
   `<ru>…</ru>` or `<en>…</en>` tags when the caller does not provide them.
   Mixed-language sentences are split into script runs, so an English phrase
-  inside Russian text gets its own `<en>` segment (and vice versa). Text that
-  already contains tags is passed through unchanged.
+  inside Russian text gets its own `<en>` segment (and vice versa). ASCII
+  digits are always assigned to the Russian segment, so numbers are expanded
+  in Russian. Text that already contains tags is passed through unchanged.
 - **Distilled sampler** by default (`distilled`), with optional `teacher`.
 - **Russian stress marking** and number expansion are handled by the
   TeraTTSv2 runtime. `ruaccent_mode: full` uses the bundled neural graphs;
