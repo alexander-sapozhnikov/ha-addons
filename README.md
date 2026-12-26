@@ -12,7 +12,7 @@ Personal Home Assistant OS add-on repository.
 - `amneziawg-client/` — **experimental Stage 1** AmneziaWG 3.1 client with a single-IP test route (manual start)
 - `amneziawg-proxy/` — **experimental test harness** full-tunnel AmneziaWG HTTP proxy for Browser/Playwright
 - `amneziawg-full/` — **experimental** full IPv4 host default route with LAN/VPS exceptions, for temporary Spotify setup
-- `amneziawg-split/` — **experimental Stage 2** Spotify-only IPv4 routing through AmneziaWG; default route stays direct
+- `amneziawg-split/` — **experimental Stage 2** Spotify-only IPv4 routing through AmneziaWG plus an optional default-off LAN client gateway (for example a TV); default route stays direct
 
 GigaAM and Silero use `host_network: true`; Supertonic and TeraTTSv2 use published
 ports. Home Assistant connects to GigaAM at `127.0.0.1:10301`, Silero at
@@ -33,9 +33,12 @@ for the planned selective routing stage.
 
 `amneziawg-split` is the selective Stage 2 prototype. It keeps the host default route
 direct and installs only Spotify destination routes through its own AmneziaWG
-interface. Stop `amneziawg-full` before starting it; both use the same VPN key.
-Selective routing is IP-based, so shared CDN addresses used by Spotify artwork may
-also take the VPN path. See `amneziawg-split/DOCS.md` for the exact behavior.
+interface. It can also act as an opt-in gateway and DNS server for selected LAN
+clients; that client feature is off by default and uses dynamic DNS-based or
+full-VPN routing. Stop `amneziawg-full` before starting it; both use the same VPN
+key. Selective routing is IP-based, so shared CDN addresses used by Spotify
+artwork may also take the VPN path. See `amneziawg-split/DOCS.md` for the exact
+behavior, TV setup and rollback.
 
 Model files are cached in the add-on's persistent `/data` directory:
 

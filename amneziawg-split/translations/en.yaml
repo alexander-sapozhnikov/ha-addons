@@ -1,0 +1,50 @@
+configuration:
+  config_source:
+    name: VPN configuration source
+    description: >-
+      file = read vpn_config from /config; inline = use the full configuration
+      from vpn_config_inline. Change the source and restart the app.
+  vpn_config:
+    name: VPN config path
+    description: Path to the AmneziaWG configuration file (file source).
+  vpn_config_inline:
+    name: Inline VPN config
+    description: >-
+      Full AmneziaWG configuration, including the private key. The standard app
+      form is single-line: paste it as one line with literal \n escapes, or use
+      the options API/YAML for a real multiline value. This is a secret.
+  client_routing_enabled:
+    name: Enable LAN client gateway
+    description: >-
+      Let selected LAN clients use Home Assistant as their IPv4 gateway and DNS
+      server. Off by default.
+  vpn_clients:
+    name: VPN clients
+    description: IPv4 addresses of the clients that should use the LAN gateway.
+  client_routing_mode:
+    name: Client routing mode
+    description: >-
+      domains = only DNS addresses of selected domains; all = all public IPv4
+      traffic from the selected clients.
+  youtube_enabled:
+    name: Enable YouTube domains
+    description: Add the built-in YouTube domain profile in domains mode.
+  extra_domains:
+    name: Extra client domains
+    description: Additional domain suffixes for client routing in domains mode.
+  extra_hosts:
+    name: Extra Spotify hostnames
+    description: >-
+      Existing Spotify host-route hostnames. Valid domain names are also added
+      to client routing in domains mode.
+  refresh_interval:
+    name: Refresh interval (seconds)
+    description: Host Spotify refresh and client gateway status interval.
+  stale_after:
+    name: Host route grace period (seconds)
+    description: >-
+      Unseen Spotify host routes are removed after this time. The client
+      dynamic set uses the actual DNS TTL instead.
+  log_level:
+    name: Log level
+    description: Use debug to see DNS query names for discovering missing domains.
