@@ -22,7 +22,9 @@ Text-to-speech powered by
   TeraTTSv2 runtime. `ruaccent_mode: full` uses the bundled neural graphs;
   `dictionary` is the lighter dictionary-only mode.
 - **Streaming input** via Wyoming `SynthesizeStart` / `SynthesizeChunk` /
-  `SynthesizeStop`, with sentence-level audio chunks.
+  `SynthesizeStop`, with sentence-level audio chunks. Language-tagged
+  segments inside a sentence are synthesized separately; this avoids a
+  TeraTTSv2 bug where multiple tags in one call can produce long silent gaps.
 - **10 voice styles**: `ru_f1`, `ru_f2`, `ru_m1`, `ru_m5`, `eng_f3`,
   `eng_f4_whisper`, `eng_f5`, `eng_m2_whisper`, `eng_m3`, `eng_m4`.
   `ru_f1` and `ru_m5` are the recommended Russian voices.

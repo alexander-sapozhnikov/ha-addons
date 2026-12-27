@@ -26,7 +26,12 @@ from wyoming.tts import (
     SynthesizeStopped,
 )
 
-from text_utils import ensure_language_tags, pop_complete_sentences, split_sentences
+from text_utils import (
+    ensure_language_tags,
+    pop_complete_sentences,
+    split_language_segments,
+    split_sentences,
+)
 from tts_engine import TeraTTS
 
 _LOGGER = logging.getLogger(__name__)
@@ -209,36 +214,40 @@ class TeraHandler(AsyncEventHandler):
         )
 
         loop = asyncio.get_running_loop()
-        async with self.synth_lock:
-            wav = await loop.run_in_executor(
-                None,
-                lambda: self.tts.synthesize(
-                    tagged,
-                    voice=voice,
-                    duration_scale=self.duration_scale,
-                ),
-            )
+        segments = split_language_segments(tagged)
+        _LOGGER.debug("Synthesis segments: %r", segments)
 
-        if not self._audio_started:
-            await self.write_event(
-                AudioStart(
-                    rate=self.tts.sample_rate,
-                    width=2,
-                    channels=1,
-                ).event()
-            )
-            self._audio_started = True
+        for segment in segments:
+            async with self.synth_lock:
+                wav = await loop.run_in_executor(
+                    None,
+                    lambda segment=segment: self.tts.synthesize(
+                        segment,
+                        voice=voice,
+                        duration_scale=self.duration_scale,
+                    ),
+                )
 
-        pcm = TeraTTS.to_int16(wav)
-        for offset in range(0, len(pcm), CHUNK_BYTES):
-            await self.write_event(
-                AudioChunk(
-                    rate=self.tts.sample_rate,
-                    width=2,
-                    channels=1,
-                    audio=pcm[offset : offset + CHUNK_BYTES],
-                ).event()
-            )
+            if not self._audio_started:
+                await self.write_event(
+                    AudioStart(
+                        rate=self.tts.sample_rate,
+                        width=2,
+                        channels=1,
+                    ).event()
+                )
+                self._audio_started = True
+
+            pcm = TeraTTS.to_int16(wav)
+            for offset in range(0, len(pcm), CHUNK_BYTES):
+                await self.write_event(
+                    AudioChunk(
+                        rate=self.tts.sample_rate,
+                        width=2,
+                        channels=1,
+                        audio=pcm[offset : offset + CHUNK_BYTES],
+                    ).event()
+                )
 
 
 

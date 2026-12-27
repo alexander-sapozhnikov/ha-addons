@@ -8,6 +8,7 @@ _SENTENCE_END_RE = re.compile(r"[.!?…]+(?:[\"'»”)\]]+)?(?=\s|$)")
 _LANGUAGE_TAG_RE = re.compile(r"<(ru|en)>", re.IGNORECASE)
 _CYRILLIC_RE = re.compile(r"[А-Яа-яЁё]")
 _LATIN_RE = re.compile(r"[A-Za-z]")
+_TAGGED_SEGMENT_RE = re.compile(r"<(ru|en)>.*?</\1>", re.DOTALL | re.IGNORECASE)
 
 
 def ensure_language_tags(text: str, default_lang: str = "ru") -> str:
@@ -112,3 +113,23 @@ def split_sentences(text: str, *, max_chars: int = 300) -> list[str]:
     if remainder.strip():
         sentences.append(remainder.strip())
     return sentences
+
+
+def split_language_segments(text: str) -> list[str]:
+    """Return fully tagged language segments for separate synthesis calls.
+
+    TeraTTSv2 can drop audio when one call contains several <ru>/<en> tags.
+    The server uses this helper to synthesize each segment separately and
+    concatenate the resulting PCM without passing multiple tags to the model.
+    """
+    matches = list(_TAGGED_SEGMENT_RE.finditer(text))
+    if not matches:
+        return [text]
+
+    # Only split when the tags cover the whole text. If a caller supplied
+    # untagged text around tags, keep the original text to avoid losing words.
+    outside = _TAGGED_SEGMENT_RE.sub("", text).strip()
+    if outside:
+        return [text]
+
+    return [match.group(0) for match in matches]
