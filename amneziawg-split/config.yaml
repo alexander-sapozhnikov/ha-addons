@@ -1,5 +1,5 @@
 name: AmneziaWG Spotify Split
-version: "0.2.3"
+version: "0.3.0"
 slug: amneziawg_split
 description: >-
   Spotify-only IPv4 routing through AmneziaWG. Keeps the host default route
@@ -26,6 +26,7 @@ options:
   vpn_config: /config/awg.conf
   vpn_config_inline: ""
   client_routing_enabled: false
+  client_direct_snat: false
   vpn_clients: []
   client_routing_mode: domains
   youtube_enabled: false
@@ -39,6 +40,7 @@ schema:
   vpn_config: str
   vpn_config_inline: str
   client_routing_enabled: bool
+  client_direct_snat: bool
   vpn_clients:
     - str
   client_routing_mode: list(domains|all)

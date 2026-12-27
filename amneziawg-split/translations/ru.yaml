@@ -20,6 +20,12 @@ configuration:
     description: >-
       Разрешить выбранным LAN-клиентам использовать Home Assistant как IPv4
       шлюз и DNS-сервер. По умолчанию выключено.
+  client_direct_snat:
+    name: SNAT прямого трафика клиентов
+    description: >-
+      Подменять исходный адрес прямого интернет-трафика выбранных клиентов на
+      LAN-адрес Home Assistant, чтобы ответы возвращались через HA. LAN,
+      VPN-туннель и Spotify-маршруты не затрагиваются.
   vpn_clients:
     name: VPN-клиенты
     description: IPv4-адреса клиентов, которым нужен LAN-шлюз.

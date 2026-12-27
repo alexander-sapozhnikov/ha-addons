@@ -1,6 +1,6 @@
 # AmneziaWG Split — Spotify + selected LAN clients (experimental)
 
-Version 0.2.3 adds an optional, default-off **LAN client gateway**. It is
+Version 0.3.0 adds an optional, default-off **LAN client gateway**. It is
 independent of the existing host Spotify route manager, so a problem with the
 client gateway does not remove the working Spotify routes.
 
@@ -21,6 +21,7 @@ All new client-routing features are **off by default**:
 
 ```yaml
 client_routing_enabled: false
+client_direct_snat: false
 vpn_clients: []
 client_routing_mode: domains
 youtube_enabled: false
@@ -43,6 +44,7 @@ vpn_config: /config/awg.conf
 vpn_config_inline: ""
 extra_hosts: []
 client_routing_enabled: false
+client_direct_snat: false
 vpn_clients: []
 client_routing_mode: domains
 youtube_enabled: false
@@ -97,6 +99,13 @@ add-on.** The tunnel is not hot-reloaded.
   `youtube.com`, `youtu.be`, `googlevideo.com`, `ytimg.com`,
   `youtubei.googleapis.com`, `youtube.googleapis.com`,
   `youtube-nocookie.com`, `ggpht.com`.
+- `client_direct_snat` — optional, default off. When enabled, direct IPv4
+  internet traffic from the selected clients is SNATed to the HA LAN address
+  (`oifname` is the LAN interface, destination not in the private/reserved
+  set). Replies then return through HA, making the direct path symmetric.
+  Local destinations, VPN-marked traffic and host Spotify routes are not
+  affected. It adds a return hop and may be faster or slower; use it as a
+  diagnostic or for this specific reverse-path case.
 - `extra_domains` — additional domains/suffixes for client routing in
   `domains` mode. Matching is suffix-based (`example.com` also matches
   `www.example.com`).
@@ -150,6 +159,9 @@ The gateway then:
   - redirects plain client DNS (port 53) to the gateway DNS proxy;
   - drops port 853 (DoT/DoQ) from selected clients;
   - masquerades selected client traffic only when it leaves `awgspot0`;
+  - optionally (with `client_direct_snat`) masquerades direct client internet
+    traffic to the HA LAN address, excluding local/private/reserved
+    destinations;
   - drops ICMP redirects on the LAN interface so clients keep HA as gateway.
 - Adds narrowly scoped iptables ACCEPT rules for the selected clients
   (`INPUT` for DNS on port 5335 and `FORWARD` in both directions) to override a

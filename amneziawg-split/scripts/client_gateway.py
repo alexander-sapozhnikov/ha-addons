@@ -206,6 +206,7 @@ class ClientGateway:
         self.youtube_enabled = bool(self.options.get("youtube_enabled", False))
         self.refresh_interval = int(self.options.get("refresh_interval") or 60)
         self.stale_after = int(self.options.get("stale_after") or 1800)
+        self.direct_snat = bool(self.options.get("client_direct_snat", False))
         self.domains: list[str] = []
         self.clients: list[str] = []
         self.lan_dev: str | None = None
@@ -665,6 +666,12 @@ class ClientGateway:
                 else f'        iifname "{self.lan_dev}" ip saddr @{CLIENTS_SET} '
                 f"ip daddr != @{LOCAL_SET} meta mark set {CLIENT_MARK}\n"
             )
+        snat_rule = (
+            f'        oifname "{self.lan_dev}" ip saddr @{CLIENTS_SET} '
+            f"ip daddr != @{LOCAL_SET} masquerade\n"
+            if self.direct_snat
+            else ""
+        )
 
         nft = f"""
 table ip {NFT_FILTER_TABLE} {{
@@ -688,6 +695,7 @@ table ip {NFT_FILTER_TABLE} {{
 
 table ip {NFT_NAT_TABLE} {{
     set {CLIENTS_SET} {{ type ipv4_addr; elements = {clients} }}
+    set {LOCAL_SET} {{ type ipv4_addr; flags interval; elements = {local} }}
 
     chain prerouting {{
         type nat hook prerouting priority dstnat; policy accept;
@@ -698,7 +706,7 @@ table ip {NFT_NAT_TABLE} {{
     chain postrouting {{
         type nat hook postrouting priority srcnat; policy accept;
         oifname "{self.interface}" ip saddr @{CLIENTS_SET} masquerade
-    }}
+{snat_rule}    }}
 }}
 """
         check = run_command(["nft", "-c", "-f", "-"], input_text=nft, check=False)
@@ -1013,7 +1021,7 @@ table ip {NFT_NAT_TABLE} {{
             self._write_ready()
             self.logger.info(
                 "client gateway ready: clients=%s mode=%s lan=%s/%s "
-                "dns=%s:%s domains=%d policy_table=%s mark=%s",
+                "dns=%s:%s domains=%d policy_table=%s mark=%s direct_snat=%s",
                 ",".join(self.clients),
                 self.mode,
                 self.lan_dev,
@@ -1023,6 +1031,7 @@ table ip {NFT_NAT_TABLE} {{
                 len(self.domains),
                 POLICY_TABLE,
                 CLIENT_MARK,
+                "on" if self.direct_snat else "off",
             )
             self._monitor()
         except BaseException as err:  # noqa: BLE001 - always clean partial setup

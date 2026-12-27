@@ -18,6 +18,12 @@ configuration:
     description: >-
       Let selected LAN clients use Home Assistant as their IPv4 gateway and DNS
       server. Off by default.
+  client_direct_snat:
+    name: SNAT direct client traffic
+    description: >-
+      Rewrite the source of selected clients' direct internet traffic to the
+      Home Assistant LAN address so replies return through HA. LAN destinations,
+      the VPN tunnel and Spotify host routes are excluded.
   vpn_clients:
     name: VPN clients
     description: IPv4 addresses of the clients that should use the LAN gateway.
