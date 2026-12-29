@@ -1,0 +1,3 @@
+tiny-vanya[onnx] @ https://huggingface.co/region23/tiny-vanya/resolve/v0.4.14/code/tiny_vanya-0.4.14-py3-none-any.whl
+wyoming>=1.9.0
+huggingface_hub>=0.27
