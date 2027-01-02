@@ -166,3 +166,10 @@ cправка: /help, обновления: /updates
     from app.parser import parse_next_page_command, parse_offset_info
     assert parse_offset_info(text) == {"offset": 0, "total": 139}
     assert parse_next_page_command(text) == "/s_e56a6198"
+
+
+def test_no_results_phrase_from_live_bot():
+    from app.telegram_client import is_no_results_message
+    text = "Вы искали  несуществующийфильмzzz123\nТоррент-магнит оказался размагниченным, неспособным притягивать файлы."
+    assert is_no_results_message(text)
+    assert not is_no_results_message("#1 [rutracker] Фильм ...")

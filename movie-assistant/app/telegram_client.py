@@ -56,7 +56,8 @@ class TelegramFloodWaitError(Exception):
 
 _NO_RESULTS_RE = re.compile(
     r"(?i)(ничего не найден|ничего не наш|не найдено|нет результатов|"
-    r"ничего не обнаружен|no results|nothing found|не удалось найти|поиск не дал)"
+    r"ничего не обнаружен|no results|nothing found|не удалось найти|поиск не дал|"
+    r"размагничен|неспособн[а-я]* притягивать|не нашлось|нет раздач)"
 )
 
 
@@ -69,6 +70,10 @@ def _is_auth_error(exc: Exception) -> bool:
 
 def _is_flood(exc: Exception) -> bool:
     return type(exc).__name__ == "FloodWaitError" or hasattr(exc, "seconds") and "Flood" in type(exc).__name__
+
+
+def is_no_results_message(text: str) -> bool:
+    return bool(_NO_RESULTS_RE.search(text or ""))
 
 
 def _session_base(path: str) -> str:
@@ -264,6 +269,14 @@ class TelegramService:
             try:
                 msgs = await self._messages_latest()
             except Exception as exc:
+                if _is_flood(exc) or isinstance(exc, TelegramFloodWaitError):
+                    seconds = int(getattr(exc, "seconds", 1) or 1)
+                    remaining = deadline - time.monotonic()
+                    if seconds + 1 >= remaining:
+                        raise TelegramFloodWaitError(seconds)
+                    log.warning("Telegram FloodWait while polling: waiting %ss", seconds + 1)
+                    await asyncio.sleep(seconds + 1)
+                    continue
                 await self._handle_telegram_exception(exc)
                 raise
             fresh = []
@@ -286,7 +299,7 @@ class TelegramService:
                 self._last_bot_message_id = max(self._last_bot_message_id, int(m.id))
                 if predicate(m):
                     return m
-            await asyncio.sleep(0.4)
+            await asyncio.sleep(1.0)
         raise TelegramTimeoutError("Telegram bot response timeout")
 
     async def _send_message(self, text: str):
@@ -538,6 +551,12 @@ class TelegramService:
                     return fresh
                 msgs = await self._messages_latest()
             except Exception as exc:
+                if _is_flood(exc) or isinstance(exc, TelegramFloodWaitError):
+                    seconds = int(getattr(exc, "seconds", 1) or 1)
+                    if seconds + 1 >= deadline - time.monotonic():
+                        raise TelegramFloodWaitError(seconds)
+                    await asyncio.sleep(seconds + 1)
+                    continue
                 await self._handle_telegram_exception(exc)
                 raise
             newer = [m for m in msgs if not getattr(m, "out", False)
@@ -591,6 +610,14 @@ class TelegramService:
             try:
                 msgs = await self._messages_latest()
             except Exception as exc:
+                if _is_flood(exc) or isinstance(exc, TelegramFloodWaitError):
+                    seconds = int(getattr(exc, "seconds", 1) or 1)
+                    remaining = deadline - time.monotonic()
+                    if seconds + 1 >= remaining:
+                        raise TelegramFloodWaitError(seconds)
+                    log.warning("Telegram FloodWait while waiting for magnet: waiting %ss", seconds + 1)
+                    await asyncio.sleep(seconds + 1)
+                    continue
                 await self._handle_telegram_exception(exc)
                 raise
             fresh = [m for m in msgs if int(getattr(m, "id", 0) or 0) > after_id
@@ -601,7 +628,7 @@ class TelegramService:
                 magnet = self._collect_magnet(m)
                 if magnet:
                     return magnet
-            await asyncio.sleep(0.4)
+            await asyncio.sleep(1.0)
         raise TelegramTimeoutError("Magnet link was not received")
 
     async def authorize(self, code_provider: Callable[[], str],

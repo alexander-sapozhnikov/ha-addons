@@ -143,5 +143,5 @@ def parse_webproxy_url(value: str) -> tuple[str, str] | None:
 def mask_proxy(value: str) -> str:
     parsed = parse_webproxy_url(value)
     if parsed:
-        return f"WEB Proxy ({parsed[0]}, secret=***)"
+        return "WEB Proxy (configured, secret=***)"
     return "WEB Proxy (invalid)"

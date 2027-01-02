@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.6
+
+- Recognise the bot's no-results phrase; handle FloodWait during message polling with waiting.
+- Never log proxy hostnames or library bootstrap tokens.
+
 ## 0.1.5
 
 - Prefer exact title matches over partial titles (e.g. «Начало» vs «Бэтмен: Начало»).

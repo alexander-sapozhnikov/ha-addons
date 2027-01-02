@@ -30,8 +30,9 @@ def configure_logging(cfg: dict):
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
         stream=sys.stdout,
     )
-    logging.getLogger("telethon").setLevel(logging.WARNING)
-    logging.getLogger("telethon_webproxy").setLevel(logging.WARNING)
+    logging.getLogger("telethon").setLevel(logging.ERROR)
+    logging.getLogger("telethon.network.mtprotosender").setLevel(logging.ERROR)
+    logging.getLogger("telethon_webproxy").setLevel(logging.ERROR)
     logging.getLogger("aiohttp").setLevel(logging.WARNING)
 
 
