@@ -1,5 +1,5 @@
 name: Movie Assistant
-version: "0.2.0"
+version: "0.2.1"
 slug: movie_assistant
 description: >-
   Finds movies and series through an existing Telegram search bot using
