@@ -84,8 +84,9 @@ After successful authorization restart the add-on; no further authorization is n
 - `intent_script_movies.yaml` — immediate "Хорошо, ищу фильм/сериал" reply and call to
   the add-on API through `rest_command.movie_assistant_search`.
 - Automation `Movie Assistant: result` listens to `movie_assistant_result`, creates a
-  persistent notification, optionally speaks the result through
-  `tts.tiny_vanya` on the configured media player, and can call a notify service.
+  persistent notification and speaks the result through `tts.tiny_vanya` on the
+  media player stored in the `input_text.movie_assistant_speaker` helper
+  (for example `media_player.55_oled`).
 
 Voice commands include:
 
@@ -115,7 +116,8 @@ The API is bound to `127.0.0.1` by default and must not be published to the inte
 python3 -m pytest -q
 ```
 
-The suite covers parsing, the 50 GB movie limit, unlimited series sizes, all ranking
+The suite covers parsing (including the live compact bot format and randomized
+no-results replies), the 50 GB movie limit, unlimited series sizes, all ranking
 examples from the specification, series season/episode matching, proxy failover and
 TorrServer duplicate checks.
 
