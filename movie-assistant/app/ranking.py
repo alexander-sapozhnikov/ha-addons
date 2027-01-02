@@ -232,20 +232,20 @@ def _compat(rel: Release, req: SearchRequest, cfg: dict) -> tuple[float, dict]:
             if rel.season_start == req.season and end == req.season:
                 fit = 1.0
             elif rel.season_start is not None and rel.season_start <= req.season <= end:
-                fit = 0.85
+                fit = 0.45
             else:
-                fit = 0.2
+                fit = 0.1
         else:
             if rel.complete_series:
                 fit = 1.0
             elif rel.season_start is not None:
                 count = max(1, (rel.season_end or rel.season_start) - rel.season_start + 1)
-                fit = min(1.0, 0.45 + 0.10 * count)
+                fit = min(1.0, 0.30 + 0.08 * count)
             else:
-                fit = 0.35
+                fit = 0.2
     else:
         fit = 1.0
-    score = 0.80 * base + 0.20 * fit
+    score = 0.50 * base + 0.50 * fit
     return score, {"base": round(base, 3), "series_fit": round(fit, 3)}
 
 

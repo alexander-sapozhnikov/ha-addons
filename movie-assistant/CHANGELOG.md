@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.4
+
+- Prefer exact requested season over multi-season box sets; report complete-series additions accurately.
+
 ## 0.1.3
 
 - Prefer releases with a known resolution; avoid unknown-resolution rips when 720p/1080p/4K candidates exist.

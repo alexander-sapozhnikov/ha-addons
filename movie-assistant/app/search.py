@@ -284,7 +284,9 @@ class SearchService:
                     else:
                         msg = "Готово. Фильм добавлен."
                 else:
-                    if req.season:
+                    exact_season = (req.season is not None and rel.season_start == req.season
+                                    and (rel.season_end or rel.season_start) == req.season)
+                    if req.season and exact_season:
                         ordinal = _ORDINALS.get(int(req.season), f"{req.season}-й")
                         msg = f"Готово. {ordinal} сезон добавлен."
                     elif req.episode:

@@ -43,3 +43,12 @@ def test_series_with_unknown_season_excluded_when_season_requested():
     res = rank_releases([rel], req(type="series", season=1), cfg())
     assert not res.ranked
     assert res.excluded_counts.get("season_unknown") == 1
+
+
+def test_requested_season_prefers_exact_season_over_full_box():
+    exact = release(index=1, content_type="series", season_start=2, season_end=2,
+                    episode_start=1, episode_end=10, size_gb=50, size_bytes=int(50*1024**3), seeders=100)
+    full = release(index=2, content_type="series", season_start=1, season_end=8,
+                   episode_start=1, episode_end=10, size_gb=360, size_bytes=int(360*1024**3), seeders=100)
+    res = rank_releases([exact, full], req(type="series", season=2), cfg())
+    assert res.best.index == 1
