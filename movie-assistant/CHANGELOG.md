@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0
+
+- Added DeepSeek query resolver via Home Assistant `ai_task.deepseek_ai_task`:
+  resolves fuzzy titles, franchise ordinal requests and years before searching.
+- Clarification flow: asks one follow-up question, supports yes/no confirmation and pending state with TTL.
+- Automatic fallback to deterministic search when DeepSeek is unavailable, times out or opens circuit breaker.
+- Added deterministic franchise/part parsing: no silent sequel selection without an explicit part.
+- Year and part aware ranking and TorrServer duplicate checks.
+- Local API accepts optional `year`; new `/clarify` endpoint.
+
 ## 0.1.7
 
 - Detect randomized no-results bot replies (any "Вы искали" reply without result blocks/counter).

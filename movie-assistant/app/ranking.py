@@ -32,20 +32,7 @@ _AUDIO_SCORE = {"dub": 1.0, "mvo": 0.82, "dvo": 0.60, "avo": 0.42, "other": 0.30
 _CODEC_SCORE = {"HEVC": 1.0, "H.264": 0.85, "AV1": 0.75}
 
 
-def normalize_text(text: str) -> str:
-    text = (text or "").lower().replace("ё", "е")
-    return re.sub(r"[^a-zа-я0-9]+", " ", text).strip()
-
-
-def tokens(text: str) -> list[str]:
-    out = []
-    for t in normalize_text(text).split():
-        if t in _STOPWORDS:
-            continue
-        if len(t) <= 1:
-            continue
-        out.append(t)
-    return out
+from .titles import normalize_text, tokens, parse_title_part
 
 
 def _token_match(q: str, title_tokens: set[str]) -> bool:
@@ -93,6 +80,25 @@ def _exclude_reason(rel: Release, req: SearchRequest, cfg: dict) -> str:
 
     if not title_matches(req.query, rel):
         return "title_mismatch"
+
+    if req.type == "movie":
+        q_base, q_part = parse_title_part(req.query)
+        r_title = rel.title_ru or rel.title_orig
+        r_base, r_part = parse_title_part(r_title)
+        if not r_part and rel.title_orig and rel.title_orig != r_title:
+            _, r_part_orig = parse_title_part(rel.title_orig)
+            if r_part_orig:
+                r_part = r_part_orig
+        if q_part is None:
+            # Without an explicit part, never silently pick a numbered sequel.
+            if r_part is not None and r_part > 1:
+                return "sequel_not_requested"
+        else:
+            if r_part is None:
+                if q_part != 1:
+                    return "part_mismatch"
+            elif r_part != q_part:
+                return "part_mismatch"
 
     if req.year and rel.year and rel.year != req.year:
         return "year_mismatch"

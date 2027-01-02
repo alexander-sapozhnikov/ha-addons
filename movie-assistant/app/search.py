@@ -12,6 +12,8 @@ import aiohttp
 
 from .models import Release, SearchRequest
 from .ranking import clean_query, rank_releases
+from .resolver import QueryResolver
+from .titles import has_unresolved_ordinal
 from .telegram_client import (
     ProxyUnavailableError,
     TelegramAuthError,
@@ -33,11 +35,28 @@ _ORDINALS = {
 }
 
 
+_VAGUE_RE = None
+
+
+def _looks_vague(text: str) -> bool:
+    low = (text or "").lower()
+    patterns = (
+        "в котором", "в которой", "где был", "где была", "про то как", "тот фильм",
+        "такой фильм", "из netflix", "нетфликс", "netflix", "грустн", "смешн",
+        "с участием", "с тем акт", "с той актрис", "не помню", "какой-то фильм",
+        "какой то фильм", "пятая часть", "пятый фильм", "второй фильм",
+    )
+    return has_unresolved_ordinal(text) or any(x in low for x in patterns)
+
+
 class SearchService:
-    def __init__(self, cfg: dict, telegram: TelegramService, torr: TorrServerClient):
+    def __init__(self, cfg: dict, telegram: TelegramService, torr: TorrServerClient,
+                 resolver: Optional[QueryResolver] = None):
         self.cfg = cfg
         self.telegram = telegram
         self.torr = torr
+        self.resolver = resolver or QueryResolver(cfg)
+        self._pending: Optional[dict] = None
         self.queue: asyncio.Queue = asyncio.Queue()
         self.active_keys: set[str] = set()
         self.queued_ids: dict[str, str] = {}
@@ -60,6 +79,7 @@ class SearchService:
                 pass
         if self._session and not self._session.closed:
             await self._session.close()
+        await self.resolver.close()
 
     @staticmethod
     def _key(req: SearchRequest) -> str:
@@ -70,6 +90,8 @@ class SearchService:
 
     def submit(self, req: SearchRequest) -> tuple[str, bool]:
         req = req.normalized()
+        if not req.resolved:
+            self._pending = None
         key = self._key(req)
         if key in self.active_keys:
             existing = self.queued_ids.get(key) or ""
@@ -90,6 +112,82 @@ class SearchService:
         log.info("%s search accepted (id=%s)", "Movie" if req.type == "movie" else "Series", request_id)
         self.queue.put_nowait((key, req))
         return request_id, False
+
+    def _store_pending(self, req: SearchRequest, question: str, result=None):
+        ttl = float(self.cfg.get("resolver", {}).get("pending_ttl", 600) or 600)
+        self._pending = {
+            "req": SearchRequest(type=req.type, query=req.query, season=req.season,
+                                 episode=req.episode, year=req.year, source_device=req.source_device),
+            "question": question,
+            "candidate_query": getattr(result, "query", "") if result is not None else "",
+            "candidate_year": getattr(result, "year", None) if result is not None else None,
+            "expires": time.monotonic() + ttl,
+        }
+
+    @staticmethod
+    def _with_hint(question: str) -> str:
+        q = (question or "").strip()
+        hint = "Если это он, скажите: «да, тот самый». Если нет — «нет, другой фильм»."
+        if hint.lower() in q.lower():
+            return q
+        return (q + " " + hint).strip()
+
+    async def handle_clarification(self, answer: str) -> dict:
+        pending = self._pending
+        self._pending = None
+        if not pending or pending.get("expires", 0) < time.monotonic():
+            req = SearchRequest(type="movie", query="", request_id=uuid.uuid4().hex[:16])
+            res = self._result(req, "clarify", message="Сейчас нечего уточнять.")
+            self.results[res["request_id"]] = res
+            await self._emit(res)
+            return {"status": "no_pending"}
+        req: SearchRequest = pending["req"]
+        low = (answer or "").lower()
+        deny = any(x in low for x in ("нет", "не тот", "не та", "не это", "другой", "другая", "другое", "неправильно"))
+        confirm = any(x in low for x in ("да", "верно", "именно", "тот самый", "та самая", "это он", "это она"))
+        if deny and not confirm:
+            res = self._result(req, "clarify", message="Хорошо. Назовите точное название фильма или сериала.")
+            res["request_id"] = uuid.uuid4().hex[:16]
+            self.results[res["request_id"]] = res
+            await self._emit(res)
+            return {"status": "clarify", "request_id": res["request_id"]}
+        follow_answer = "да, тот самый" if confirm else answer
+        rr = await self.resolver.resolve(req, followup={
+            "original": req.query,
+            "question": pending.get("question", ""),
+            "answer": follow_answer,
+        })
+        if rr.action == "search":
+            resolved = SearchRequest(
+                type=req.type, query=rr.query, year=rr.year or req.year,
+                season=rr.season if rr.season is not None else req.season,
+                episode=rr.episode if rr.episode is not None else req.episode,
+                resolved=True,
+            )
+            rid, dup = self.submit(resolved)
+            return {"status": "accepted", "request_id": rid}
+        if rr.action == "clarify":
+            q = self._with_hint(rr.question)
+            self._store_pending(req, rr.question, rr)
+            res = self._result(req, "clarify", message=q)
+            res["request_id"] = uuid.uuid4().hex[:16]
+            self.results[res["request_id"]] = res
+            await self._emit(res)
+            return {"status": "clarify", "request_id": res["request_id"]}
+        # DeepSeek unavailable during follow-up: use the candidate proposed earlier.
+        if pending.get("candidate_query"):
+            resolved = SearchRequest(
+                type=req.type, query=pending["candidate_query"], year=pending.get("candidate_year") or req.year,
+                season=req.season, episode=req.episode, resolved=True,
+            )
+            rid, dup = self.submit(resolved)
+            return {"status": "accepted", "request_id": rid}
+        res = self._result(req, "resolver_unavailable",
+                           message="Сервис уточнения временно недоступен. Назовите точное название фильма или сериала.")
+        res["request_id"] = uuid.uuid4().hex[:16]
+        self.results[res["request_id"]] = res
+        await self._emit(res)
+        return {"status": "clarify", "request_id": res["request_id"]}
 
     async def _worker(self):
         while not self._stopped:
@@ -170,6 +268,32 @@ class SearchService:
 
     async def _process(self, req: SearchRequest) -> dict:
         started = time.monotonic()
+        original_query = req.query
+        resolver_source = "skipped"
+        if not req.resolved and self.resolver is not None:
+            rr = await self.resolver.resolve(req)
+            if rr.action in ("clarify", "reject"):
+                question = rr.question or "Уточните, пожалуйста, какой именно фильм вы имеете в виду?"
+                self._store_pending(req, question, rr)
+                log.info("Resolver requested clarification")
+                return self._result(req, "clarify", message=self._with_hint(question), title=req.query)
+            if rr.action == "search":
+                req.query = rr.query
+                if rr.year:
+                    req.year = rr.year
+                if rr.type in ("movie", "series"):
+                    req.type = rr.type if req.type not in ("movie", "series") else req.type
+                if rr.season is not None and req.season is None:
+                    req.season = rr.season
+                if rr.episode is not None and req.episode is None:
+                    req.episode = rr.episode
+                resolver_source = rr.source
+                log.info("Resolver applied: query=%s year=%s source=%s",
+                         req.query, req.year or "-", rr.source)
+            else:
+                resolver_source = "fallback"
+                log.info("Resolver skipped: %s", rr.reason or "fallback")
+
         query, year = clean_query(req.query)
         if year and not req.year:
             req.year = year
@@ -201,6 +325,9 @@ class SearchService:
         )
         releases: list[Release] = list(search.get("releases") or [])
         if not releases:
+            if resolver_source == "fallback" and _looks_vague(original_query):
+                return self._result(req, "resolver_unavailable",
+                                    message="Сервис уточнения временно недоступен. Назовите точное название фильма или сериала.")
             if search.get("no_results"):
                 msg = "К сожалению, такой фильм не нашёл." if req.type == "movie" else "К сожалению, такой сериал не нашёл."
                 return self._result(req, "not_found", message=msg)
@@ -223,6 +350,9 @@ class SearchService:
 
         if not ranking.ranked:
             counts = ranking.excluded_counts
+            if resolver_source == "fallback" and _looks_vague(original_query):
+                return self._result(req, "resolver_unavailable",
+                                    message="Сервис уточнения временно недоступен. Назовите точное название фильма или сериала.")
             if counts.get("too_large", 0) > 0:
                 msg = "Нашёл фильм, но все подходящие варианты больше пятидесяти гигабайт."
                 return self._result(req, "size_exceeded", message=msg)

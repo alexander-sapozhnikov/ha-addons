@@ -10,7 +10,7 @@ from typing import Any, Optional
 import aiohttp
 
 from .models import Release, SearchRequest
-from .ranking import normalize_text, tokens
+from .titles import normalize_text, tokens, parse_title_part
 
 log = logging.getLogger(__name__)
 
@@ -162,6 +162,16 @@ class TorrServerClient:
             ex_year = _year_from_text(corpus)
             if req.year and ex_year and req.year != ex_year:
                 continue
+            if req.type == "movie":
+                _, q_part = parse_title_part(req.query)
+                _, ex_part = parse_title_part(corpus)
+                if q_part is None and ex_part is not None and ex_part > 1:
+                    continue
+                if q_part is not None:
+                    if ex_part is None and q_part != 1:
+                        continue
+                    if ex_part is not None and ex_part != q_part:
+                        continue
             if req.type == "series":
                 seasons = _seasons_from_text(corpus)
                 if req.season is not None:

@@ -84,6 +84,7 @@ class MovieAssistantAPI:
         try:
             season = _parse_int(body.get("season"), "season", 1, 100)
             episode = _parse_int(body.get("episode"), "episode", 1, 2000)
+            year = _parse_int(body.get("year"), "year", 1888, 2100)
         except ValueError as exc:
             return web.json_response({"error": str(exc)}, status=400)
         if ctype == "movie":
@@ -94,11 +95,28 @@ class MovieAssistantAPI:
             query=str(query).strip(),
             season=season,
             episode=episode,
+            year=year,
             source_device=str(body.get("source_device") or "")[:120],
         )
         request_id, duplicate = self.service.submit(req)
         log.info("%s search accepted", "Movie" if ctype == "movie" else "Series")
         return web.json_response({"status": "accepted", "request_id": request_id}, status=202)
+
+    async def clarify(self, request: web.Request) -> web.Response:
+        if not self._authorized(request):
+            return web.json_response({"error": "unauthorized"}, status=401)
+        try:
+            body = await request.json()
+        except Exception:
+            return web.json_response({"error": "invalid json"}, status=400)
+        if not isinstance(body, dict):
+            return web.json_response({"error": "invalid payload"}, status=400)
+        answer = body.get("answer")
+        if not isinstance(answer, str) or not answer.strip() or len(answer) > 200 or re.search(r"[\x00-\x1f\x7f]", answer):
+            return web.json_response({"error": "invalid answer"}, status=400)
+        result = await self.service.handle_clarification(answer.strip())
+        status = 202 if result.get("status") == "accepted" else 200
+        return web.json_response(result, status=status)
 
     async def result(self, request: web.Request) -> web.Response:
         if not self._authorized(request):
@@ -117,5 +135,6 @@ class MovieAssistantAPI:
         app.router.add_get("/", self.index)
         app.router.add_get("/health", self.health)
         app.router.add_post("/search", self.search)
+        app.router.add_post("/clarify", self.clarify)
         app.router.add_get("/result/{request_id}", self.result)
         return app

@@ -61,6 +61,7 @@ class SearchRequest:
     year: Optional[int] = None
     request_id: str = ""
     source_device: str = ""
+    resolved: bool = False
 
     def normalized(self) -> "SearchRequest":
         q = re.sub(r"\s+", " ", self.query or "").strip()
@@ -72,4 +73,5 @@ class SearchRequest:
             year=self.year,
             request_id=self.request_id,
             source_device=self.source_device,
+            resolved=self.resolved,
         )

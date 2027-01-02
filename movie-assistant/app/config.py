@@ -54,6 +54,14 @@ DEFAULTS: dict[str, Any] = {
         "audio_quality_weight": 15,
         "compatibility_weight": 10,
     },
+    "resolver": {
+        "enabled": True,
+        "entity_id": "ai_task.deepseek_ai_task",
+        "timeout_seconds": 6,
+        "fail_cooldown": 60,
+        "cache_ttl": 86400,
+        "pending_ttl": 600,
+    },
     "api": {"host": "127.0.0.1", "port": 8787, "token": ""},
     "notifications": {"media_player": "", "notify_service": ""},
     "logging": {"level": "info"},
@@ -77,7 +85,7 @@ def normalize_options(raw: dict) -> dict:
     if any(isinstance(v, dict) for v in raw.values()):
         return raw
     known = {"telegram", "proxy", "torrserver", "search", "movies", "series",
-             "quality", "ranking", "api", "notifications", "logging"}
+             "quality", "ranking", "resolver", "api", "notifications", "logging"}
     out: dict = {}
     for key, value in raw.items():
         if "_" not in key:

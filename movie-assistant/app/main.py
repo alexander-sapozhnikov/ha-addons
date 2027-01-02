@@ -10,6 +10,7 @@ from aiohttp import web
 from .api import MovieAssistantAPI
 from .config import load_config, mask_proxy
 from .search import SearchService
+from .resolver import QueryResolver
 from .telegram_client import (
     ProxyUnavailableError,
     TelegramAuthError,
@@ -92,7 +93,8 @@ async def run():
 
     telegram = TelegramService(cfg)
     torr = TorrServerClient(cfg)
-    service = SearchService(cfg, telegram, torr)
+    resolver = QueryResolver(cfg)
+    service = SearchService(cfg, telegram, torr, resolver)
     api = MovieAssistantAPI(cfg, service, telegram, torr)
     app = api.build_app()
 
@@ -128,6 +130,7 @@ async def run():
         pass
     await runner.cleanup()
     await service.stop()
+    await resolver.close()
     await telegram.disconnect()
     await torr.close()
     log.info("Movie Assistant stopped")

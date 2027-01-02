@@ -11,7 +11,11 @@ and adds the best one to the local TorrServer for DLNA playback on the TV.
   **unlimited** by default (`series.max_size_gb: 0`).
 - Stability first: 1080p with good availability is preferred over 4K with 1 seed;
   with comparable availability a good 4K HDR release wins.
-- Deterministic parser and ranking; no LLM is used for search or scoring.
+- Deterministic parser and ranking; no LLM is used for selecting/sorting releases.
+- Optional DeepSeek query resolver (through HA `ai_task.deepseek_ai_task`) turns fuzzy
+  phrases and franchise ordinals into an exact title/year; falls back to deterministic
+  search when DeepSeek is unavailable.
+- Clarification dialogue with pending state and yes/no voice confirmation.
 - Telegram Web Proxy only (no direct connection, no MTProto/SOCKS5/VPN fallback).
   Two proxies with automatic failover and sticky selection.
 - One persistent Telethon user session; no re-authorization after restart/update.
@@ -80,7 +84,8 @@ After successful authorization restart the add-on; no further authorization is n
 
 ## Home Assistant integration
 
-- `custom_sentences/ru/movies.yaml` — local Russian voice intents.
+- `custom_sentences/ru/movies.yaml` — local Russian voice intents (including
+  confirmation phrases for DeepSeek clarification).
 - `intent_script_movies.yaml` — immediate "Хорошо, ищу фильм/сериал" reply and call to
   the add-on API through `rest_command.movie_assistant_search`.
 - Automation `Movie Assistant: result` listens to `movie_assistant_result`, creates a
@@ -97,7 +102,7 @@ Voice commands include:
 
 ## Local API
 
-`POST http://127.0.0.1:8787/search`
+`POST http://127.0.0.1:8787/search` (optional `year` field)
 
 ```json
 {"type": "movie", "query": "Гарри Поттер и Кубок огня"}
@@ -105,6 +110,7 @@ Voice commands include:
 ```
 
 Response: `202 {"status": "accepted", "request_id": "..."}`.
+`POST /clarify` with `{"answer": "..."}` continues a pending clarification.
 `GET /result/<request_id>` returns the stored result; `GET /health` reports
 connection state. If `api.token` is set, send `X-API-Token` or `Bearer`.
 

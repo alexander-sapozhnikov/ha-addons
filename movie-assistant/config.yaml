@@ -1,5 +1,5 @@
 name: Movie Assistant
-version: "0.1.7"
+version: "0.2.0"
 slug: movie_assistant
 description: >-
   Finds movies and series through an existing Telegram search bot using
@@ -54,6 +54,12 @@ options:
   ranking_video_quality_weight: 25
   ranking_audio_quality_weight: 15
   ranking_compatibility_weight: 10
+  resolver_enabled: true
+  resolver_entity_id: "ai_task.deepseek_ai_task"
+  resolver_timeout_seconds: 6
+  resolver_fail_cooldown: 60
+  resolver_cache_ttl: 86400
+  resolver_pending_ttl: 600
   api_host: "127.0.0.1"
   api_port: 8787
   api_token: ""
@@ -97,6 +103,12 @@ schema:
   ranking_video_quality_weight: "int(0,100)"
   ranking_audio_quality_weight: "int(0,100)"
   ranking_compatibility_weight: "int(0,100)"
+  resolver_enabled: "bool"
+  resolver_entity_id: "str"
+  resolver_timeout_seconds: "int(2,30)"
+  resolver_fail_cooldown: "int(5,3600)"
+  resolver_cache_ttl: "int(60,604800)"
+  resolver_pending_ttl: "int(60,3600)"
   api_host: "str"
   api_port: "int(1024,65535)"
   api_token: "password"
