@@ -157,17 +157,22 @@ def _size_stability(rel: Release, req: SearchRequest, cfg: dict) -> float:
             return 0.8
         ratio = max(rel.size_gb, 0.001) / max_series
         return max(0.0, 1.0 - min(1.0, ratio) * 0.5)
-    # Movies: smaller files need less bandwidth and are less likely to buffer.
-    # Reference 3 GiB; diminishing penalty up to ~20x.
-    size = max(rel.size_gb, 3.0)
-    return max(0.0, min(1.0, 1.0 - math.log2(size / 3.0) / math.log2(15.0)))
+    # Movies: a small, smooth preference for lighter files, with a stronger
+    # penalty above 12 GiB where buffering/progressive download risk grows.
+    size = max(rel.size_gb, 2.0)
+    if size <= 12.0:
+        score = 1.0 - 0.04 * math.log2(size / 2.0)
+    else:
+        base = 1.0 - 0.04 * math.log2(12.0 / 2.0)
+        score = base - 0.5 * math.log2(size / 12.0)
+    return max(0.0, min(1.0, score))
 
 
 def _availability(rel: Release, req: SearchRequest, cfg: dict) -> tuple[float, dict]:
-    preferred = max(1, int(cfg.get("search", {}).get("preferred_seeders", 30) or 30))
-    # Saturating utility: extra seeders above ~100 add almost nothing.
+    preferred = max(10, int(cfg.get("search", {}).get("preferred_seeders", 30) or 30))
+    # Saturating utility: extra seeders above the preferred level add almost nothing.
     seeders = rel.seeders
-    seeder_score = min(1.0, math.log1p(seeders) / math.log1p(100.0))
+    seeder_score = min(1.0, math.log1p(seeders) / math.log1p(float(preferred)))
     ratio_penalty = 0.0
     if seeders > 0 and rel.leechers > seeders:
         ratio_penalty = min(1.0, (rel.leechers / seeders - 1.0)) * 0.10
@@ -286,6 +291,19 @@ def rank_releases(releases: Iterable[Release], req: SearchRequest, cfg: dict) ->
             "audio_parts": apart2, "compatibility_parts": cparts,
         }
         result.ranked.append(rel)
+
+    # If at least one candidate has a known resolution, do not silently pick a
+    # release whose resolution cannot be verified.
+    if any(r.resolution for r in result.ranked):
+        kept = []
+        for r in result.ranked:
+            if not r.resolution:
+                r.excluded_reason = "resolution_unknown"
+                result.excluded.append(r)
+                result.excluded_counts["resolution_unknown"] = result.excluded_counts.get("resolution_unknown", 0) + 1
+            else:
+                kept.append(r)
+        result.ranked = kept
 
     result.ranked.sort(key=lambda r: (-r.score, -r.seeders, r.size_gb))
     for r in result.ranked:

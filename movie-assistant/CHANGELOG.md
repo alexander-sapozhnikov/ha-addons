@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3
+
+- Prefer releases with a known resolution; avoid unknown-resolution rips when 720p/1080p/4K candidates exist.
+- Recalibrated availability/size scoring for the updated 50 GB movie limit while keeping stability-first examples.
+
 ## 0.1.2
 
 - Support the live compact @RutrackerOrgSearchBot result format (year bracket, stats line, `/s_` pagination).

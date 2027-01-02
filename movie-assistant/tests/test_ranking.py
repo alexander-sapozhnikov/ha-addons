@@ -94,3 +94,11 @@ def test_year_filter_and_franchise_title_filter():
     res2 = rank_releases([other], req(query="Тестовый фильм"), cfg())
     assert not res2.ranked
     assert res2.excluded_counts.get("title_mismatch") == 1
+
+
+def test_unknown_resolution_excluded_when_known_exists():
+    unknown = release(index=1, resolution="", size_gb=1.5, size_bytes=int(1.5*1024**3), seeders=300)
+    hd = release(index=2, resolution="1080p", size_gb=19.4, size_bytes=int(19.4*1024**3), seeders=376)
+    res = rank_releases([unknown, hd], req(), cfg())
+    assert res.best.index == 2
+    assert res.excluded_counts.get("resolution_unknown") == 1
