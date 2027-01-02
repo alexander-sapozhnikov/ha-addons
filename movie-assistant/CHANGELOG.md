@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.2
+
+- Support the live compact @RutrackerOrgSearchBot result format (year bracket, stats line, `/s_` pagination).
+- Fix pagination, FloodWait retry and magnet retrieval flow.
+- Suppress verbose `telethon_webproxy` log lines containing bootstrap tokens.
+
 ## 0.1.1
 
 - Initial Movie Assistant add-on.

@@ -8,7 +8,7 @@ import re
 import time
 from typing import Callable, Optional
 
-from .parser import extract_magnet, parse_offset_info, parse_search_message
+from .parser import extract_magnet, parse_next_page_command, parse_offset_info, parse_search_message
 from .proxy import ProxyEndpoint, ProxyManager
 
 log = logging.getLogger(__name__)
@@ -296,13 +296,32 @@ class TelegramService:
             timeout=15.0,
         )
 
+    async def _send_with_flood(self, text: str, deadline: float):
+        while True:
+            try:
+                return await self._send_message(text)
+            except Exception as exc:
+                if _is_flood(exc):
+                    seconds = int(getattr(exc, "seconds", 1) or 1)
+                    remaining = deadline - time.monotonic()
+                    if seconds + 1 >= remaining:
+                        raise TelegramFloodWaitError(seconds)
+                    log.warning("Telegram FloodWait: waiting %ss", seconds + 1)
+                    await asyncio.sleep(seconds + 1)
+                    continue
+                if _is_auth_error(exc):
+                    await self._handle_telegram_exception(exc)
+                if isinstance(exc, (asyncio.TimeoutError,)):
+                    raise TelegramTimeoutError("Telegram send timeout")
+                raise
+
     async def _with_reconnect(self, operation, retries: int = 1):
         last_exc = None
         for attempt in range(retries + 1):
             try:
                 await self.ensure_connected()
                 return await operation()
-            except (TelegramAuthError, TelegramAuthRequiredError, TelegramFloodWaitError):
+            except (TelegramAuthError, TelegramAuthRequiredError, TelegramFloodWaitError, TelegramTimeoutError):
                 raise
             except ProxyUnavailableError:
                 raise
@@ -340,9 +359,8 @@ class TelegramService:
     async def _search_bot_inner(self, query: str, max_pages: int, timeout: float, progress=None) -> dict:
         deadline = time.monotonic() + timeout
         wait_started = time.monotonic()
-        sent = await self._send_message(self._build_search_text(query))
-        sent_at = float(getattr(sent, "date", None).timestamp()) if getattr(sent, "date", None) else time.time()
         after_id = self._last_bot_message_id
+        sent = await self._send_with_flood(self._build_search_text(query), deadline)
 
         def initial_predicate(m):
             text = getattr(m, "message", None) or getattr(m, "text", None) or ""
@@ -367,29 +385,52 @@ class TelegramService:
         used_page_texts = {text}
 
         while pages < max_pages and time.monotonic() < deadline:
-            fresh = await self._refresh_message(msg)
-            next_button = self._find_next_button(fresh)
-            if next_button is None:
-                # Stop when there are no more pages/buttons.
+            next_cmd = parse_next_page_command(text)
+            next_button = None
+            if not next_cmd:
+                fresh = await self._refresh_message(msg)
+                next_button = self._find_next_button(fresh)
+            if not next_cmd and next_button is None:
                 break
-            if total and offset + max(len(releases), 1) >= total and len(releases) > 0:
-                # Still allow one extra page if a next button is explicitly present.
-                pass
-            old_text = getattr(fresh, "message", None) or ""
-            try:
-                peer = await self.client.get_input_entity(self.bot_id)
-                await asyncio.wait_for(
-                    self.client(GetBotCallbackAnswerRequest(
-                        peer=peer, msg_id=fresh.id, data=next_button.data
-                    )),
-                    timeout=20.0,
-                )
-            except Exception as exc:
-                await self._handle_telegram_exception(exc)
-                log.debug("Next-page callback failed: %s", type(exc).__name__)
-                break
-            changed = await self._wait_page_change(fresh.id, old_text,
-                                                   max(2.0, min(25.0, deadline - time.monotonic())))
+            if next_cmd:
+                after_page_id = self._last_bot_message_id
+                try:
+                    await self._send_with_flood(next_cmd, deadline)
+                except TelegramFloodWaitError:
+                    raise
+                except Exception as exc:
+                    if _is_auth_error(exc):
+                        await self._handle_telegram_exception(exc)
+                    log.debug("Next-page command failed: %s", type(exc).__name__)
+                    break
+                try:
+                    changed = await self._next_bot_message(
+                        max(2.0, min(25.0, deadline - time.monotonic())),
+                        lambda m: bool(parse_search_message(getattr(m, "message", "") or "")) or
+                        bool(_NO_RESULTS_RE.search(getattr(m, "message", "") or "")),
+                        after_id=after_page_id,
+                    )
+                except TelegramTimeoutError:
+                    break
+                finally:
+                    pass
+            else:
+                fresh = await self._refresh_message(msg)
+                old_text = getattr(fresh, "message", None) or ""
+                try:
+                    peer = await self.client.get_input_entity(self.bot_id)
+                    await asyncio.wait_for(
+                        self.client(GetBotCallbackAnswerRequest(
+                            peer=peer, msg_id=fresh.id, data=next_button.data
+                        )),
+                        timeout=20.0,
+                    )
+                except Exception as exc:
+                    await self._handle_telegram_exception(exc)
+                    log.debug("Next-page callback failed: %s", type(exc).__name__)
+                    break
+                changed = await self._wait_page_change(fresh.id, old_text,
+                                                       max(2.0, min(25.0, deadline - time.monotonic())))
             if changed is None:
                 break
             msg = changed
@@ -410,6 +451,7 @@ class TelegramService:
             if page_info:
                 offset = page_info.get("offset", offset)
                 total = page_info.get("total", total)
+            text = new_text
             if progress:
                 progress("Search page received")
             if added == 0:
@@ -543,7 +585,7 @@ class TelegramService:
     async def _get_magnet_inner(self, command: str, timeout: float) -> str:
         deadline = time.monotonic() + timeout
         after_id = self._last_bot_message_id
-        sent = await self._send_message(command)
+        sent = await self._send_with_flood(command, deadline)
         self._last_bot_message_id = max(self._last_bot_message_id, int(getattr(sent, "id", 0) or 0))
         while time.monotonic() < deadline:
             try:

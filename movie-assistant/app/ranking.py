@@ -16,7 +16,8 @@ _STOPWORDS = {
 _BAD_MARKERS = re.compile(
     r"(?i)(\bCAMRip\b|\bCAM\b|\bTS\b|\bTC\b|\bTELESYNC\b|\bDVDScr\b|трейлер|"
     r"саундтрек|soundtrack|\bOST\b|\bbonus\b|доп\.?\s*материал|дополнительн|"
-    r"making[ _-]?of|\bsample\b)"
+    r"making[ _-]?of|\bsample\b|\[CD\]|\[Аудио\]|антологии и сборники игр|"
+    r"старые игры|аудиокниг|программное обеспечение|софт для|компьютерные игры)"
 )
 _RES_SCORE = {"2160p": 1.0, "1080p": 0.68, "1080i": 0.64, "720p": 0.32,
               "576p": 0.18, "480p": 0.08}

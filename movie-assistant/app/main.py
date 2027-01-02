@@ -31,6 +31,7 @@ def configure_logging(cfg: dict):
         stream=sys.stdout,
     )
     logging.getLogger("telethon").setLevel(logging.WARNING)
+    logging.getLogger("telethon_webproxy").setLevel(logging.WARNING)
     logging.getLogger("aiohttp").setLevel(logging.WARNING)
 
 

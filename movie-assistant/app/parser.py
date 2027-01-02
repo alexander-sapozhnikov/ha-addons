@@ -5,7 +5,7 @@ from typing import Optional
 
 from .models import Release
 
-_BLOCK_RE = re.compile(r"(?m)^\s*#(\d+)\s*\[([^\]]+)\]\s*$")
+_BLOCK_RE = re.compile(r"(?m)^\s*#(\d+)\s*\[([^\]]+)\](.*)$")
 _SIZE_UNITS = {"b": 1, "kb": 1024, "kib": 1024, "mb": 1024**2, "mib": 1024**2,
                "gb": 1024**3, "gib": 1024**3, "tb": 1024**4, "tib": 1024**4}
 
@@ -38,42 +38,19 @@ def parse_compact_number(text: str) -> int:
     return int(round(value))
 
 
-def _strip_brackets_metadata(lines: list[str], start: int) -> tuple[list[str], list[str], int]:
-    """Collect lines until closing metadata bracket. Returns (before, meta, next_index)."""
-    meta_lines: list[str] = []
-    i = start
-    depth = 0
-    first = True
-    while i < len(lines):
-        line = lines[i].strip()
-        if first:
-            # metadata starts on this line with '['
-            idx = line.find("[")
-            if idx >= 0:
-                line = line[idx:]
-            depth += line.count("[") - line.count("]")
-            meta_lines.append(line)
-            first = False
-            i += 1
-            if depth <= 0:
-                break
-            continue
-        depth += line.count("[") - line.count("]")
-        meta_lines.append(line)
-        i += 1
-        if depth <= 0:
-            break
-    return lines[:start], meta_lines, i
-
-
 def _split_title(raw: str) -> tuple[str, str]:
     text = re.sub(r"\s+", " ", raw.replace("\n", " "))
     text = text.strip().strip("/").strip()
-    # remove a trailing standalone hyphen/pipe
     if "/" in text:
         a, b = text.split("/", 1)
-        return a.strip(" -–—|"), b.strip(" -–—|")
-    return text, ""
+        ru = a.strip(" -–—|")
+        orig = b.strip(" -–—|")
+    else:
+        ru, orig = text, ""
+    # Drop a trailing director pair like "(Майк Ньюэлл / Mike Newell)".
+    orig = re.sub(r"\s*\([^()]*/[^()]*\)\s*$", "", orig).strip()
+    ru = re.sub(r"\s*\([^()]*/[^()]*\)\s*$", "", ru).strip()
+    return ru, orig
 
 
 def _detect_seasons_episodes(text: str) -> dict:
@@ -134,13 +111,14 @@ def _parse_audio(text: str) -> tuple[bool, str]:
     low = text.lower()
     if not low:
         return False, ""
-    # Ignore original-only / subtitles-only markers for Russian presence.
     has_ru = bool(re.search(
         r"(?i)(\bdub\b|dvo|avo|mvo|дубляж|дублир|озвучк|многоголос|двухголос|одноголос|"
         r"лиценз|пифагор|hdrezka|lostfilm|амедиа|русск|\brus\b|\bru\b|проф\.?\s*озвуч)",
         text,
     ))
-    # The bot sometimes prints "Original (Eng)" only - that is not Russian.
+    # Subtitles-only Russian must not count as Russian voice-over.
+    if re.search(r"(?i)^\s*(?:sub|субтитры|original\s*\(eng\))\s*$", text.strip()):
+        return False, ""
     if not has_ru:
         return False, ""
     if re.search(r"(?i)(\bdub\b|дубляж|дублир|лиценз|официальн|пифагор|hdrezka|lostfilm|амедиа)", text):
@@ -154,57 +132,93 @@ def _parse_audio(text: str) -> tuple[bool, str]:
     return True, "other"
 
 
-def _parse_release_block(block: str, index: int, source: str) -> Optional[Release]:
-    lines = block.splitlines()
-    meta_idx = None
-    for i, line in enumerate(lines):
-        if line.strip().startswith("["):
-            meta_idx = i
+def _extract_audio_lines(rest_text: str) -> list[str]:
+    lines = []
+    for line in rest_text.splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        if re.fullmatch(r"[✅⚠️❔💾\d\s.,:/|\-()]+", s):
+            continue
+        if re.match(r"^\d{4}-\d{2}-\d{2}$", s):
+            continue
+        if "💾" in s or s.startswith(("✅", "⚠️", "❔", "📅", "⭐", "🔥", "📥", "⬇")):
+            continue
+        if re.search(r"(?i)^скачать\s*:", s):
+            continue
+        if re.search(r"(?i)^(\[\d+\]|#\d+|следующие\s+\d+|предыдущие\s+\d+|cправка|справка|открыть magnet|или получить|оценить|в закладки)", s):
+            continue
+        if re.search(r"(?i)\d+\s*(?:S|С)\s*/\s*\d+\s*(?:L|Л)", s):
+            continue
+        if re.search(r"(?i)(GB|GiB|MB|MiB|TB|TiB)\b", s) and re.search(r"\d", s):
+            continue
+        if re.search(r"(?i)\b(?:19|20)\d{2}\b.*\b(?:19|20)\d{2}\b", s):
+            # category/range line like "Фильмы 2001-2005"
+            pass
+        lines.append(s)
+    return lines
+
+
+def _parse_release_block(block_text: str, index: int, source: str) -> Optional[Release]:
+    full = (block_text or "").strip()
+    if not full:
+        return None
+    # Find the bracket that contains the release year. This works for both the
+    # compact bot format (#N [src] Title / Orig [2005, ... ] Audio) and the
+    # older multi-line format used in the specification.
+    meta_match = None
+    for m in re.finditer(r"\[([^\[\]]*)\]", full):
+        if re.search(r"(?<!\d)(?:19|20)\d{2}(?!\d)", m.group(1)):
+            meta_match = m
             break
-    if meta_idx is None:
+    if meta_match is None:
         return None
-    before, meta_lines, rest_idx = _strip_brackets_metadata(lines, meta_idx)
-    title_raw = " ".join(x.strip() for x in before if x.strip())
-    if not title_raw:
-        return None
+    title_raw = full[:meta_match.start()]
+    meta = meta_match.group(1)
+    rest_text = full[meta_match.end():]
+    # Extra bracket tags after the metadata bracket (Open Matte, Hybrid, ...).
+    extra_tags = " ".join(m.group(1) for m in re.finditer(r"\[([^\[\]]*)\]", rest_text)
+                          if not re.search(r"(?i)список файлов", m.group(1)))
     title_ru, title_orig = _split_title(title_raw)
-    meta = " ".join(x.strip() for x in meta_lines).strip("[] ")
-    rest = lines[rest_idx:]
-
+    if not title_ru and not title_orig:
+        return None
     rel = Release(index=index, source=source.strip().lower(), title_ru=title_ru,
-                  title_orig=title_orig, raw_block=block)
+                  title_orig=title_orig, raw_block=full)
 
-    meta_tokens = [t.strip() for t in re.split(r"[,/]", meta) if t.strip()]
     year = None
-    tag_text_parts: list[str] = []
-    for tok in meta_tokens:
-        ym = re.match(r"^\(?(\d{4})(?:\s*[-–—]\s*(?:\d{4})?)?\)?$", tok)
-        if ym and year is None:
+    for tok in re.split(r"[,\n]", meta):
+        ym = re.search(r"(?<!\d)(\d{4})(?!\d)", tok)
+        if ym:
             year = int(ym.group(1))
-        else:
-            tag_text_parts.append(tok)
+            break
     if year is None:
-        ym = re.search(r"\((\d{4})\)", title_raw)
+        ym = re.search(r"\((19\d{2}|20\d{2})\)", title_raw)
         if ym:
             year = int(ym.group(1))
     rel.year = year
-    tags = " ".join(tag_text_parts) + " " + meta
 
+    tags = meta + " " + extra_tags
     rm = re.search(r"(?i)\b(2160p|4k|uhd|1080p|1080i|720p|576p|480p)\b", tags)
     if rm:
         r = rm.group(1).lower()
         rel.resolution = "2160p" if r in ("2160p", "4k", "uhd") else r
-    tm = re.search(r"(?i)(BDRemux|Blu-?Ray\s*Remux|Blu-?Ray|BDRip|BD-Rip|WEB-?DL|WEB-?Rip|HDRip|DVDRip|HDTV|TS|TC|CAMRip|CAM|DVDScr|SATRip|DVD9|DVD5|Remux)", tags)
+    tm = re.search(
+        r"(?i)(BDRemux|Blu-?Ray\s*Remux|Blu-?Ray|WEB-?DLRip|WEB-?DL|WEB-?Rip|BDRip-AVC|BDRip|BD-Rip|"
+        r"HDRip-avc|HDRip|DVDRip|HDTVRip|HDTV|TS|TC|CAMRip|CAM|DVDScr|SATRip|DVD9|DVD5|Remux)",
+        tags,
+    )
     if tm:
         t = tm.group(1).lower().replace(" ", "")
         mapping = {
-            "blurayremux": "BDRemux", "bdremux": "BDRemux",
+            "blurayremux": "BDRemux", "bdremux": "BDRemux", "remux": "Remux",
             "blu-rayremux": "BDRemux", "bluray": "Blu-ray", "blu-ray": "Blu-ray",
-            "bdrip": "BDRip", "bd-rip": "BDRip", "web-dl": "WEB-DL", "webdl": "WEB-DL",
-            "web-rip": "WEBRip", "webrip": "WEBRip", "hdrip": "HDRip", "dvdrip": "DVDRip",
-            "hdtv": "HDTV", "ts": "TS", "tc": "TC", "camrip": "CAMRip", "cam": "CAM",
-            "dvdscr": "DVDScr", "satrip": "SATRip", "dvd9": "DVD9", "dvd5": "DVD5",
-            "remux": "Remux",
+            "bdrip": "BDRip", "bdrip-avc": "BDRip", "bd-rip": "BDRip",
+            "web-dlrip": "WEBRip", "webdlrip": "WEBRip", "web-rip": "WEBRip", "webrip": "WEBRip",
+            "web-dl": "WEB-DL", "webdl": "WEB-DL",
+            "hdrip": "HDRip", "hdrip-avc": "HDRip", "dvdrip": "DVDRip",
+            "hdtvrip": "HDTV", "hdtv": "HDTV", "ts": "TS", "tc": "TC",
+            "camrip": "CAMRip", "cam": "CAM", "dvdscr": "DVDScr", "satrip": "SATRip",
+            "dvd9": "DVD9", "dvd5": "DVD5",
         }
         rel.release_type = mapping.get(t, t)
     if re.search(r"(?i)(HDR10\+|HDR10Plus)", tags):
@@ -230,33 +244,29 @@ def _parse_release_block(block: str, index: int, source: str) -> Optional[Releas
         else:
             rel.codec = c
 
-    # Remaining lines after metadata: audio, size, date, stats, command.
-    rest_text = "\n".join(rest)
-    size_bytes = 0
-    for line in rest:
-        s = line.strip()
-        if re.search(r"(?i)(GB|GiB|MB|MiB|TB|TiB)\b", s) and re.search(r"\d", s):
-            b, gb = parse_size(s)
-            if b:
-                size_bytes = b
-                rel.size_gb = round(gb, 4)
-                break
-    rel.size_bytes = size_bytes
+    # Size: first size occurrence after the metadata block.
+    b, gb = parse_size(rest_text)
+    if b:
+        rel.size_bytes = b
+        rel.size_gb = round(gb, 4)
 
     dm = re.search(r"\b(\d{4}-\d{2}-\d{2})\b", rest_text)
     if dm:
         rel.date = dm.group(1)
 
-    # Downloads: look for 💾 or "Скачиваний"/"Загрузок"
-    dl = None
-    for line in rest:
-        if "💾" in line or re.search(r"(?i)(скачив|загруз|downloads?|dl)", line):
-            m = re.search(r"(\d+(?:[.,]\d+)?\s*[KkMm]?)", line)
-            if m:
-                dl = parse_compact_number(m.group(1))
-                if dl:
-                    break
-    rel.downloads = dl or 0
+    dl = 0
+    dm2 = re.search(r"💾\s*([\d.,]+\s*[KkMm]?)", rest_text)
+    if dm2:
+        dl = parse_compact_number(dm2.group(1))
+    if not dl:
+        for line in rest_text.splitlines():
+            if re.search(r"(?i)(скачив|загруз|downloads?)", line):
+                m = re.search(r"(\d+(?:[.,]\d+)?\s*[KkMm]?)", line)
+                if m:
+                    dl = parse_compact_number(m.group(1))
+                    if dl:
+                        break
+    rel.downloads = dl
 
     sm = re.search(r"(?i)(\d+)\s*(?:S|С|seeders?|сид\w*)\s*/\s*(\d+)\s*(?:L|Л|leechers?|лич\w*|пир\w*)", rest_text)
     if not sm:
@@ -277,25 +287,7 @@ def _parse_release_block(block: str, index: int, source: str) -> Optional[Releas
     if mm:
         rel.magnet_command = mm.group(1)
 
-    # Audio can be on any of the rest lines (excluding stats/size/command lines).
-    audio_lines = []
-    for line in rest:
-        s = line.strip()
-        if not s:
-            continue
-        if re.fullmatch(r"[✅💾\d\s.,:/\-]+", s):
-            continue
-        if re.search(r"(?i)^скачать\s*:", s):
-            continue
-        if re.match(r"^\d{4}-\d{2}-\d{2}$", s):
-            continue
-        if "💾" in s or s.startswith(("✅", "📅", "⭐", "🔥", "📥", "⬇")):
-            continue
-        if re.search(r"(?i)\d+\s*(?:S|С)\s*/\s*\d+\s*(?:L|Л)", s):
-            continue
-        if re.search(r"(?i)(GB|GiB|MB|MiB|TB|TiB)\b", s) and re.search(r"\d", s):
-            continue
-        audio_lines.append(s)
+    audio_lines = _extract_audio_lines(rest_text)
     rel.audio_raw = " | ".join(audio_lines)
     ru, dq = _parse_audio(rel.audio_raw)
     rel.has_russian_audio = ru
@@ -327,7 +319,7 @@ def parse_search_message(text: str) -> list[Release]:
     for i, m in enumerate(matches):
         start = m.end()
         end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
-        block = text[start:end]
+        block = m.group(3) + "\n" + text[start:end]
         try:
             rel = _parse_release_block(block, int(m.group(1)), m.group(2))
         except Exception:
@@ -338,13 +330,26 @@ def parse_search_message(text: str) -> list[Release]:
 
 
 def parse_offset_info(text: str) -> dict:
-    """Parse '(offset 10, всего 139)' info."""
-    m = re.search(r"(?i)offset\s+(\d+)\s*,\s*всего\s+(\d+)", text or "")
-    if not m:
-        m = re.search(r"(?i)(\d+)\s*,\s*всего\s+(\d+)", text or "")
-    if not m:
-        return {}
-    return {"offset": int(m.group(1)), "total": int(m.group(2))}
+    text = text or ""
+    m = re.search(r"(?i)\(offset\s+(\d+)\s*,\s*всего\s+(\d+)\)", text)
+    if m:
+        return {"offset": int(m.group(1)), "total": int(m.group(2))}
+    m = re.search(r"(?i)offset\s+(\d+)\s*,\s*всего\s+(\d+)", text)
+    if m:
+        return {"offset": int(m.group(1)), "total": int(m.group(2))}
+    m = re.search(r"(?i)Результатов:\s*(\d+)", text)
+    if m:
+        return {"offset": 0, "total": int(m.group(1))}
+    return {}
+
+
+def parse_next_page_command(text: str) -> str:
+    text = text or ""
+    m = re.search(r"(?i)(?:Следующие|Далее|Next)\s+\d+[^\n]*?->\s*(/s_[A-Za-z0-9_-]+)", text)
+    if m:
+        return m.group(1)
+    m = re.search(r"(/s_[A-Za-z0-9_-]{3,64})", text)
+    return m.group(1) if m else ""
 
 
 def extract_magnet(text: str) -> str:

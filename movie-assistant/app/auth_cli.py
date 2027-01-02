@@ -33,6 +33,7 @@ def _password_provider() -> str:
 async def run():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     logging.getLogger("telethon").setLevel(logging.WARNING)
+    logging.getLogger("telethon_webproxy").setLevel(logging.WARNING)
     cfg = load_config(os.environ.get("MOVIE_ASSISTANT_CONFIG"))
     tg = cfg.get("telegram", {})
     if not tg.get("api_id") or not tg.get("api_hash") or not tg.get("phone"):

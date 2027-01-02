@@ -124,3 +124,45 @@ def test_offset_and_magnet_extraction():
     assert parse_offset_info("(offset 10, всего 139).") == {"offset": 10, "total": 139}
     m = extract_magnet("Вот ссылка: magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=Test")
     assert m.startswith("magnet:?xt=urn:btih:0123456789abcdef")
+
+
+def test_parse_actual_bot_compact_format():
+    text = """Вы искали  гарри поттер и кубок огня
+Результатов: 139 , по убыванию количества скачиваний
+
+#1 [rutracker] Гарри Поттер и кубок огня / Harry Potter and the Goblet of Fire (Майк Ньюэлл / Mike Newell) [2005, США, Великобритания, фэнтези, приключения, семейный, BDRip] Dub
+Фильмы 2001-2005
+✅ 1.46 GB | 2022-01-11 | 💾 204.1K | 236 S / 5 L
+Скачать: /m_ef08c09d
+
+#2 [rutracker] Гарри Поттер и Кубок огня / Harry Potter and the Goblet of Fire (Майк Ньюэлл / Mike Newell) [2005, США, Великобритания, фэнтези, приключения, семейный, WEB-DL 1080p] [Open Matte] Dub + 2x DVO + 3x AVO + Original Eng + Sub Rus, Eng
+Зарубежное кино (HD Video)
+✅ 19.43 GB | 2025-01-19 | 💾 68.5K | 376 S / 21 L
+Скачать: /m_de994f37
+
+Следующие 10 (из 139) -> /s_e56a6198
+
+cправка: /help, обновления: /updates
+"""
+    rels = parse_search_message(text)
+    assert len(rels) == 2
+    r = rels[0]
+    assert r.index == 1 and r.source == "rutracker"
+    assert r.title_ru == "Гарри Поттер и кубок огня"
+    assert r.title_orig == "Harry Potter and the Goblet of Fire"
+    assert r.year == 2005
+    assert r.release_type == "BDRip"
+    assert r.has_russian_audio and r.dub_quality == "dub"
+    assert round(r.size_gb, 2) == 1.46
+    assert r.date == "2022-01-11"
+    assert r.downloads == 204100
+    assert r.seeders == 236 and r.leechers == 5
+    assert r.magnet_command == "/m_ef08c09d"
+    r2 = rels[1]
+    assert r2.resolution == "1080p"
+    assert r2.release_type == "WEB-DL"
+    assert r2.dub_quality == "dub"
+    assert round(r2.size_gb, 2) == 19.43
+    from app.parser import parse_next_page_command, parse_offset_info
+    assert parse_offset_info(text) == {"offset": 0, "total": 139}
+    assert parse_next_page_command(text) == "/s_e56a6198"
