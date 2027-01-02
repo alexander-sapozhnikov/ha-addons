@@ -1,5 +1,5 @@
 name: Movie Assistant
-version: "0.1.0"
+version: "0.1.1"
 slug: movie_assistant
 description: >-
   Finds movies and series through an existing Telegram search bot using
@@ -19,110 +19,87 @@ map:
     path: /config
     read_only: false
 options:
-  telegram:
-    api_id: 0
-    api_hash: ""
-    phone: ""
-    bot_username: "RutrackerOrgSearchBot"
-    session_path: "/config/telegram"
-    search_template: "{query}"
-    connection_mode: "websocket"
-  proxy:
-    webproxy_urls: []
-    connection_timeout: 10
-    retries_per_proxy: 2
-    automatic_failover: true
-    auth_timeout: 10
-  torrserver:
-    url: "http://172.30.32.1:8090"
-    username: ""
-    password: ""
-  search:
-    max_pages: 5
-    min_seeders: 1
-    preferred_seeders: 30
-    timeout_seconds: 90
-    max_retries: 2
-  movies:
-    max_size_gb: 50
-  series:
-    max_size_gb: 0
-    prefer_complete_season: true
-  quality:
-    preferred_resolution: "2160p"
-    fallback_resolution: "1080p"
-    minimum_resolution: "720p"
-    prefer_hdr: true
-    prefer_hdr10_plus: true
-    prefer_dubbing: true
-    require_russian_audio: true
-    prioritize_availability: true
-  ranking:
-    availability_weight: 50
-    video_quality_weight: 25
-    audio_quality_weight: 15
-    compatibility_weight: 10
-  api:
-    host: "127.0.0.1"
-    port: 8787
-    token: ""
-  notifications:
-    # Optional media_player entity for delayed TTS. Empty = HA event only.
-    media_player: ""
-    notify_service: ""
-  logging:
-    level: "info"
+  telegram_api_id: 0
+  telegram_api_hash: ""
+  telegram_phone: ""
+  telegram_bot_username: "RutrackerOrgSearchBot"
+  telegram_session_path: "/config/telegram"
+  telegram_search_template: "{query}"
+  telegram_connection_mode: "websocket"
+  proxy_webproxy_urls: []
+  proxy_connection_timeout: 10
+  proxy_retries_per_proxy: 2
+  proxy_automatic_failover: true
+  proxy_auth_timeout: 10
+  torrserver_url: "http://172.30.32.1:8090"
+  torrserver_username: ""
+  torrserver_password: ""
+  search_max_pages: 5
+  search_min_seeders: 1
+  search_preferred_seeders: 30
+  search_timeout_seconds: 90
+  search_max_retries: 2
+  movies_max_size_gb: 50
+  series_max_size_gb: 0
+  series_prefer_complete_season: true
+  quality_preferred_resolution: "2160p"
+  quality_fallback_resolution: "1080p"
+  quality_minimum_resolution: "720p"
+  quality_prefer_hdr: true
+  quality_prefer_hdr10_plus: true
+  quality_prefer_dubbing: true
+  quality_require_russian_audio: true
+  quality_prioritize_availability: true
+  ranking_availability_weight: 50
+  ranking_video_quality_weight: 25
+  ranking_audio_quality_weight: 15
+  ranking_compatibility_weight: 10
+  api_host: "127.0.0.1"
+  api_port: 8787
+  api_token: ""
+  notifications_media_player: ""
+  notifications_notify_service: ""
+  logging_level: "info"
 schema:
-  telegram:
-    api_id: "int(0,99999999)"
-    api_hash: "password"
-    phone: "str"
-    bot_username: "str"
-    session_path: "str"
-    search_template: "str"
-    connection_mode: "list(websocket-lanes|websocket|https)"
-  proxy:
-    webproxy_urls:
-      - "password"
-    connection_timeout: "int(3,60)"
-    retries_per_proxy: "int(0,10)"
-    automatic_failover: "bool"
-    auth_timeout: "int(3,30)"
-  torrserver:
-    url: "str"
-    username: "str"
-    password: "password"
-  search:
-    max_pages: "int(1,20)"
-    min_seeders: "int(0,10000)"
-    preferred_seeders: "int(1,10000)"
-    timeout_seconds: "int(10,600)"
-    max_retries: "int(0,10)"
-  movies:
-    max_size_gb: "float(0,1000)"
-  series:
-    max_size_gb: "float(0,10000)"
-    prefer_complete_season: "bool"
-  quality:
-    preferred_resolution: "list(2160p|1080p|720p)"
-    fallback_resolution: "list(2160p|1080p|720p)"
-    minimum_resolution: "list(2160p|1080p|720p)"
-    prefer_hdr: "bool"
-    prefer_hdr10_plus: "bool"
-    prefer_dubbing: "bool"
-    require_russian_audio: "bool"
-    prioritize_availability: "bool"
-  ranking:
-    availability_weight: "int(0,100)"
-    video_quality_weight: "int(0,100)"
-    audio_quality_weight: "int(0,100)"
-    compatibility_weight: "int(0,100)"
-  api:
-    host: "str"
-    port: "int(1024,65535)"
-    token: "password"
-  notifications:
-    media_player: "str"
-    notify_service: "str"
-  logging:
-    level: "list(debug|info|warning|error)"
+  telegram_api_id: "int(0,99999999)"
+  telegram_api_hash: "password"
+  telegram_phone: "str"
+  telegram_bot_username: "str"
+  telegram_session_path: "str"
+  telegram_search_template: "str"
+  telegram_connection_mode: "list(websocket-lanes|websocket|https)"
+  proxy_webproxy_urls:
+    - "password"
+  proxy_connection_timeout: "int(3,60)"
+  proxy_retries_per_proxy: "int(0,10)"
+  proxy_automatic_failover: "bool"
+  proxy_auth_timeout: "int(3,30)"
+  torrserver_url: "str"
+  torrserver_username: "str"
+  torrserver_password: "password"
+  search_max_pages: "int(1,20)"
+  search_min_seeders: "int(0,10000)"
+  search_preferred_seeders: "int(1,10000)"
+  search_timeout_seconds: "int(10,600)"
+  search_max_retries: "int(0,10)"
+  movies_max_size_gb: "float(0,1000)"
+  series_max_size_gb: "float(0,10000)"
+  series_prefer_complete_season: "bool"
+  quality_preferred_resolution: "list(2160p|1080p|720p)"
+  quality_fallback_resolution: "list(2160p|1080p|720p)"
+  quality_minimum_resolution: "list(2160p|1080p|720p)"
+  quality_prefer_hdr: "bool"
+  quality_prefer_hdr10_plus: "bool"
+  quality_prefer_dubbing: "bool"
+  quality_require_russian_audio: "bool"
+  quality_prioritize_availability: "bool"
+  ranking_availability_weight: "int(0,100)"
+  ranking_video_quality_weight: "int(0,100)"
+  ranking_audio_quality_weight: "int(0,100)"
+  ranking_compatibility_weight: "int(0,100)"
+  api_host: "str"
+  api_port: "int(1024,65535)"
+  api_token: "password"
+  notifications_media_player: "str"
+  notifications_notify_service: "str"
+  logging_level: "list(debug|info|warning|error)"

@@ -31,29 +31,27 @@ into `proxy.webproxy_urls`; they are stored by Supervisor in the add-on's persis
 
 Example options:
 
+Home Assistant add-on options are flat keys (nested YAML objects are not accepted by
+Supervisor). The add-on accepts these keys in `options.json`:
+
 ```yaml
-telegram:
-  api_id: 123456
-  api_hash: "..."
-  phone: "+7..."
-  bot_username: "RutrackerOrgSearchBot"
-  session_path: "/config/telegram"
-  connection_mode: "websocket"
-proxy:
-  webproxy_urls:
-    - "https://t.me/webproxy?server=...&secret=..."
-    - "https://t.me/webproxy?server=...&secret=..."
-  connection_timeout: 10
-  retries_per_proxy: 2
-  automatic_failover: true
-torrserver:
-  url: "http://172.30.32.1:8090"
-  username: ""
-  password: ""
-movies:
-  max_size_gb: 50
-series:
-  max_size_gb: 0
+telegram_api_id: 123456
+telegram_api_hash: "..."
+telegram_phone: "+7..."
+telegram_bot_username: "RutrackerOrgSearchBot"
+telegram_session_path: "/config/telegram"
+telegram_connection_mode: "websocket"
+proxy_webproxy_urls:
+  - "https://t.me/webproxy?server=...&secret=..."
+  - "https://t.me/webproxy?server=...&secret=..."
+proxy_connection_timeout: 10
+proxy_retries_per_proxy: 2
+proxy_automatic_failover: true
+torrserver_url: "http://172.30.32.1:8090"
+torrserver_username: ""
+torrserver_password: ""
+movies_max_size_gb: 50
+series_max_size_gb: 0
 ```
 
 ### WEB Proxy transport

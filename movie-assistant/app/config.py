@@ -70,6 +70,25 @@ def deep_merge(base: dict, override: dict) -> dict:
     return out
 
 
+def normalize_options(raw: dict) -> dict:
+    """Accept both Supervisor flat options and nested test configs."""
+    if not isinstance(raw, dict):
+        return {}
+    if any(isinstance(v, dict) for v in raw.values()):
+        return raw
+    known = {"telegram", "proxy", "torrserver", "search", "movies", "series",
+             "quality", "ranking", "api", "notifications", "logging"}
+    out: dict = {}
+    for key, value in raw.items():
+        if "_" not in key:
+            continue
+        section, sub = key.split("_", 1)
+        if section not in known:
+            continue
+        out.setdefault(section, {})[sub] = value
+    return out
+
+
 def load_config(path: str | None = None) -> dict:
     candidates = []
     if path:
@@ -82,7 +101,7 @@ def load_config(path: str | None = None) -> dict:
         if p and os.path.isfile(p):
             try:
                 with open(p, "r", encoding="utf-8") as f:
-                    loaded = json.load(f)
+                    loaded = normalize_options(json.load(f))
                 break
             except Exception:
                 continue

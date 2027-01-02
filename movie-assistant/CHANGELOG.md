@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0
+## 0.1.1
 
 - Initial Movie Assistant add-on.
 - Telegram search bot integration via Telethon + telethon-webproxy (`websocket`).
