@@ -1,0 +1,14 @@
+# Changelog
+
+## 0.1.0
+
+- Initial Movie Assistant add-on.
+- Telegram search bot integration via Telethon + telethon-webproxy (`websocket`).
+- Two WEB Proxy endpoints with sticky automatic failover and backoff.
+- Persistent Telegram user session and one-time CLI authorization.
+- Movie limit 50 GB inclusive; series/season/episode unlimited.
+- Deterministic parser, Russian audio/quality/size filters and availability-first ranking.
+- Series season/episode matching and complete-season preference.
+- TorrServer duplicate checks and adding with formatted titles.
+- Local HTTP API, serialized search queue, Home Assistant result events and voice intents.
+- Automated pytest suite (parser, size limits, ranking, series, proxy failover, duplicates).

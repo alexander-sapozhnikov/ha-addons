@@ -9,6 +9,7 @@ Personal Home Assistant OS add-on repository.
 - `supertonic3-ru/` — Wyoming Supertonic 3 RU TTS with streaming and ru-normalizr (port 10300)
 - `teratts2-ru/` — Wyoming TeraTTSv2 RU/EN TTS with ONNX, distilled sampler and automatic language tags (port 10302)
 - `tiny-vanya/` — Wyoming Tiny Vanya RU/EN TTS on ONNX Runtime, voice M1/F1, sentence-level streaming (port 10303)
+- `movie-assistant/` — Telegram search bot + TorrServer movie/series assistant with voice commands, WEB Proxy failover, 50 GB movie limit and unlimited series
 - `mcp-fetch/` — Fetch MCP server (Streamable HTTP on port 8905) for Home Assistant AI tools
 - `amneziawg-client/` — **experimental Stage 1** AmneziaWG 3.1 client with a single-IP test route (manual start)
 - `amneziawg-proxy/` — **experimental test harness** full-tunnel AmneziaWG HTTP proxy for Browser/Playwright
