@@ -102,3 +102,13 @@ def test_unknown_resolution_excluded_when_known_exists():
     res = rank_releases([unknown, hd], req(), cfg())
     assert res.best.index == 2
     assert res.excluded_counts.get("resolution_unknown") == 1
+
+
+def test_exact_title_preferred_over_partial_franchise():
+    batman = release(index=1, title_ru="Бэтмен: Начало", title_orig="Batman Begins",
+                     seeders=300, size_gb=8.0, size_bytes=int(8.0*1024**3))
+    inception = release(index=2, title_ru="Начало", title_orig="Inception",
+                        seeders=50, size_gb=5.0, size_bytes=int(5.0*1024**3))
+    res = rank_releases([batman, inception], req(query="Начало"), cfg())
+    assert res.best.index == 2
+    assert res.excluded_counts.get("title_not_exact") == 1

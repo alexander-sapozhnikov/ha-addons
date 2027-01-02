@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.5
+
+- Prefer exact title matches over partial titles (e.g. «Начало» vs «Бэтмен: Начало»).
+
 ## 0.1.4
 
 - Prefer exact requested season over multi-season box sets; report complete-series additions accurately.

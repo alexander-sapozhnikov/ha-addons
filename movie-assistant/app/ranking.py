@@ -305,6 +305,26 @@ def rank_releases(releases: Iterable[Release], req: SearchRequest, cfg: dict) ->
                 kept.append(r)
         result.ranked = kept
 
+    # Prefer exact title matches over titles that merely contain the query
+    # (e.g. "Начало" vs "Бэтмен: Начало") when an exact match exists.
+    qset = set(tokens(req.query))
+    if qset and result.ranked:
+        exact = []
+        others = []
+        for r in result.ranked:
+            ru = set(tokens(r.title_ru))
+            orig = set(tokens(r.title_orig))
+            if ru == qset or orig == qset:
+                exact.append(r)
+            else:
+                others.append(r)
+        if exact:
+            for r in others:
+                r.excluded_reason = "title_not_exact"
+                result.excluded.append(r)
+                result.excluded_counts["title_not_exact"] = result.excluded_counts.get("title_not_exact", 0) + 1
+            result.ranked = exact
+
     result.ranked.sort(key=lambda r: (-r.score, -r.seeders, r.size_gb))
     for r in result.ranked:
         result.reason_by_hash[f"{r.index}:{r.source}:{r.title_ru}"] = r.score_parts
