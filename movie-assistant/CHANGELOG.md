@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.7
+
+- Detect randomized no-results bot replies (any "Вы искали" reply without result blocks/counter).
+
 ## 0.1.6
 
 - Recognise the bot's no-results phrase; handle FloodWait during message polling with waiting.

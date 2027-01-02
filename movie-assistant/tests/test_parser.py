@@ -173,3 +173,11 @@ def test_no_results_phrase_from_live_bot():
     text = "Вы искали  несуществующийфильмzzz123\nТоррент-магнит оказался размагниченным, неспособным притягивать файлы."
     assert is_no_results_message(text)
     assert not is_no_results_message("#1 [rutracker] Фильм ...")
+
+
+def test_randomized_no_results_reply_detected():
+    from app.telegram_client import is_no_results_message
+    text = ("Вы искали  несуществующийфильмzzz123\n"
+            "Торрентный Бермудский треугольник: ваши файлы исчезли в цифровом море.\n\n"
+            "hint: возможно, вы опечатались:")
+    assert is_no_results_message(text)

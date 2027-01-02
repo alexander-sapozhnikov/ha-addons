@@ -73,7 +73,19 @@ def _is_flood(exc: Exception) -> bool:
 
 
 def is_no_results_message(text: str) -> bool:
-    return bool(_NO_RESULTS_RE.search(text or ""))
+    text = text or ""
+    if _NO_RESULTS_RE.search(text):
+        return True
+    # The bot prefixes every reply with "Вы искали ..." and randomises the
+    # humorous no-results line. If there are neither result blocks nor a
+    # result counter/offset, it is a no-results reply.
+    if "Вы искали" in text and not parse_search_message(text):
+        if not re.search(r"(?i)Результатов\s*:|offset\s+\d+", text):
+            return True
+        m = re.search(r"(?i)Результатов\s*:\s*~?(\d+)", text)
+        if m and int(m.group(1)) == 0:
+            return True
+    return False
 
 
 def _session_base(path: str) -> str:
@@ -379,7 +391,7 @@ class TelegramService:
             text = getattr(m, "message", None) or getattr(m, "text", None) or ""
             if parse_search_message(text):
                 return True
-            if _NO_RESULTS_RE.search(text):
+            if is_no_results_message(text):
                 return True
             return False
 
@@ -420,7 +432,7 @@ class TelegramService:
                     changed = await self._next_bot_message(
                         max(2.0, min(25.0, deadline - time.monotonic())),
                         lambda m: bool(parse_search_message(getattr(m, "message", "") or "")) or
-                        bool(_NO_RESULTS_RE.search(getattr(m, "message", "") or "")),
+                        is_no_results_message(getattr(m, "message", "") or ""),
                         after_id=after_page_id,
                     )
                 except TelegramTimeoutError:
@@ -471,13 +483,13 @@ class TelegramService:
                 break
             if total and offset + len(page_releases) >= total:
                 break
-        if not releases and not _NO_RESULTS_RE.search(text):
+        if not releases and not is_no_results_message(text):
             # Some bots send a short "searching" message first and results later.
             try:
                 msg2 = await self._next_bot_message(
                     max(1.0, min(10.0, deadline - time.monotonic())),
                     lambda m: bool(parse_search_message(getattr(m, "message", "") or "")) or
-                    bool(_NO_RESULTS_RE.search(getattr(m, "message", "") or "")),
+                    is_no_results_message(getattr(m, "message", "") or ""),
                     after_id=self._last_bot_message_id,
                 )
                 text = getattr(msg2, "message", "") or ""
@@ -489,7 +501,7 @@ class TelegramService:
             "releases": releases,
             "total": total,
             "pages": pages,
-            "no_results": bool(_NO_RESULTS_RE.search(text)) and not releases,
+            "no_results": is_no_results_message(text) and not releases,
             "header_text": text[:200],
         }
 
