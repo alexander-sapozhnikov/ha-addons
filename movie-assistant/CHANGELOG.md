@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- Result events include the configured voice media player (`media_player` / `notify_service`) so TTS does not depend on a resettable input_text helper after HA restart.
+
 ## 0.2.0
 
 - Added DeepSeek query resolver via Home Assistant `ai_task.deepseek_ai_task`:

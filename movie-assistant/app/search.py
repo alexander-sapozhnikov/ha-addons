@@ -244,6 +244,8 @@ class SearchService:
             "episode": req.episode,
             "message": message,
             "source_device": req.source_device,
+            "media_player": str(self.cfg.get("notifications", {}).get("media_player") or ""),
+            "notify_service": str(self.cfg.get("notifications", {}).get("notify_service") or ""),
             "timestamp": int(time.time()),
         }
         return res
